@@ -48,10 +48,13 @@ h1{margin:0;font:32px/1.05 'Archivo Black',system-ui,sans-serif;background:linea
 #board{position:relative;width:100%;aspect-ratio:1;border-radius:12px;overflow:hidden;background:linear-gradient(180deg,#1d110b,#0e0805);touch-action:none;cursor:grab;box-shadow:inset 0 6px 16px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.35)}
 #board::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.6),transparent 13%,transparent 87%,rgba(0,0,0,.6)),linear-gradient(180deg,rgba(0,0,0,.6),transparent 13%,transparent 87%,rgba(0,0,0,.6))}
 .band{position:absolute;z-index:2;pointer-events:none;border-radius:6px;background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.02) 42%,rgba(255,211,92,.1));box-shadow:0 0 0 3px var(--hot) inset,0 0 22px rgba(255,211,92,.45) inset,0 0 18px rgba(255,211,92,.35)}
-.t{position:absolute;z-index:1;width:20%;height:20%;padding:3.5px;pointer-events:none}
-.t i{display:grid;place-items:center;width:100%;height:100%;border-radius:10px;font:normal clamp(22px,8vw,36px) 'Archivo Black',system-ui,sans-serif;color:var(--tink);background:radial-gradient(120% 90% at 50% 8%,#fffdf6,#efe4cc 55%,#c9b590);box-shadow:inset 0 1px 0 #fff,inset 0 -4px 0 rgba(120,90,40,.3),0 3px 0 #6e5224,0 7px 10px rgba(0,0,0,.55);text-shadow:0 1px 0 rgba(255,255,255,.9),0 -1px 0 rgba(0,0,0,.35)}
+.t{position:absolute;z-index:1;width:var(--z,20%);height:var(--z,20%);padding:3.5px;pointer-events:none}
+.t i{display:grid;place-items:center;width:100%;height:100%;border-radius:10px;font:normal var(--fs,clamp(22px,8vw,36px)) 'Archivo Black',system-ui,sans-serif;color:var(--tink);background:radial-gradient(120% 90% at 50% 8%,#fffdf6,#efe4cc 55%,#c9b590);box-shadow:inset 0 1px 0 #fff,inset 0 -4px 0 rgba(120,90,40,.3),0 3px 0 #6e5224,0 7px 10px rgba(0,0,0,.55);text-shadow:0 1px 0 rgba(255,255,255,.9),0 -1px 0 rgba(0,0,0,.35)}
 .t.on i{background:radial-gradient(120% 90% at 50% 8%,#fff8d8,#ffd35c 55%,#c99a2e);box-shadow:inset 0 1px 0 #fff,inset 0 -4px 0 rgba(120,80,10,.35),0 3px 0 #7a5410,0 0 14px rgba(255,211,92,.6)}
 .t.mv i{filter:brightness(1.06);box-shadow:inset 0 1px 0 #fff,inset 0 -4px 0 rgba(120,90,40,.3),0 3px 0 #6e5224,0 12px 16px rgba(0,0,0,.6)}
+.t.hint i{animation:hp 1s ease-in-out infinite;box-shadow:inset 0 1px 0 #fff,0 0 0 3px #8fe3ac,0 0 18px rgba(143,227,172,.8)}
+@keyframes hp{50%{transform:scale(.93)}}
+.arrow{position:absolute;z-index:4;display:grid;place-items:center;pointer-events:none;font:700 28px/1 'Archivo Black',system-ui,sans-serif;color:#0d2416;background:#8fe3ac;border-radius:999px;padding:6px 14px;box-shadow:0 4px 14px rgba(0,0,0,.5);transform:translate(-50%,-50%);white-space:nowrap}
 #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 .win{position:absolute;inset:16px;border-radius:12px;background:radial-gradient(circle at 50% 40%,rgba(60,24,12,.9),rgba(14,6,4,.94));display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:5;text-align:center;padding:16px}
 .win.show{display:flex;animation:pop .4s cubic-bezier(.3,1.5,.5,1)}
@@ -72,22 +75,24 @@ h1{margin:0;font:32px/1.05 'Archivo Black',system-ui,sans-serif;background:linea
 .how{margin:0;padding:0 18px 12px;color:var(--soft);font-size:15px}
 .opts{display:flex;gap:8px;padding:0 16px 10px;flex-wrap:wrap}
 </style>
-<section class="bar"><div class="mv">Moves <b id="mv">0</b> · par <b id="par">0</b></div><div class="btns"><button id="undo">Undo</button><button id="reset">Restart</button></div></section>
-<p class="how">Drag a row sideways or a column up and down. Flick it to spin further. Tiles roll around the edge like lock dials. Spell the target in the gold window to open the case. Any other real word you roll into a row or column pays bonus coins.</p>
+<section class="bar"><div class="mv">Moves <b id="mv">0</b> · par <b id="par">0</b></div><div class="btns"><button id="hint-btn">Hint · 25</button><button id="undo">Undo</button><button id="reset">Restart</button></div></section>
+<p class="how">Drag a row sideways or a column up and down. Flick it to spin further. Tiles roll around the edge like lock dials. Spell the target in the gold window to open the case. Any other real word you roll into a row or column pays bonus coins. Stuck? A hint costs 25 coins and shows your next move.</p>
 <div class="opts"><button class="ghost" id="snd" aria-pressed="true">Sound on</button><button class="ghost" id="hap" aria-pressed="true">Haptics on</button></div>
 
 </div>
 <script>
 {
-const W="ABOUT ABOVE ACTOR ADULT AFTER AGAIN AGENT ALARM ALBUM ALERT ALIVE ALLOW ALONE ANGEL ANGER APPLE ARENA ARGUE ARMOR ARROW AWARD BADGE BAKER BEACH BEAST BEGIN BENCH BIRTH BLADE BLAME BLANK BLAST BLEND BLOCK BLOOD BOARD BOOST BRAIN BRAND BRAVE BREAD BREAK BRICK BRIDE BRING BROWN BUILD CABLE CAMEL CANDY CARGO CHAIN CHAIR CHALK CHARM CHART CHASE CHEAP CHECK CHEST CHIEF CHILD CLAIM CLASS CLEAN CLEAR CLIMB CLOCK CLOUD COAST COUNT COURT COVER CRAFT CRANE CRASH CREAM CROWD CROWN DANCE DELTA DREAM DRESS DRINK DRIVE EAGLE EARTH ENJOY ENTER EQUAL EVENT FAITH FEAST FIELD FIGHT FINAL FLAME FLASH FLOOR FOCUS FORCE FRAME FRESH FRONT FRUIT GHOST GIANT GLASS GLOBE GRACE GRAIN GRAND GRAPE GRASS GREAT GREEN GUARD GUEST GUIDE HAPPY HEART HONEY HORSE HOTEL HOUSE HUMAN IMAGE JUICE KNIFE LASER LAUGH LEMON LEVEL LIGHT LIMIT LUCKY MAGIC MANGO MATCH METAL MONEY MOTOR MOUSE MUSIC NIGHT NOBLE OCEAN OLIVE ORBIT PAINT PANEL PAPER PARTY PEACE PHONE PIANO PILOT PLANE PLANT PLATE POINT POWER PRIDE PRIME PRIZE QUEEN QUICK QUIET RADIO RAISE RANGE RAPID REACH RIVER ROBOT ROUND ROYAL SCALE SCORE SHAPE SHARE SHARK SHINE SHORE SKILL SLEEP SMART SMILE SNAKE SOLAR SOUND SPACE SPARK SPEED SPICE SPORT STAGE STAIR STAND START STEAM STEEL STONE STORM STORY SUGAR SWEET TABLE TEACH TIGER TOAST TOWER TRACK TRAIN TRUST TRUTH UNCLE UNITY VALUE VOICE WATCH WATER WHALE WHEEL WORLD YOUTH ZEBRA".split(" ");
-const SET=new Set(W),N=5,MID=2;
+const W5="ABOUT ABOVE ACTOR ADULT AFTER AGAIN AGENT ALARM ALBUM ALERT ALIVE ALLOW ALONE ANGEL ANGER APPLE ARENA ARGUE ARMOR ARROW AWARD BADGE BAKER BEACH BEAST BEGIN BENCH BIRTH BLADE BLAME BLANK BLAST BLEND BLOCK BLOOD BOARD BOOST BRAIN BRAND BRAVE BREAD BREAK BRICK BRIDE BRING BROWN BUILD CABLE CAMEL CANDY CARGO CHAIN CHAIR CHALK CHARM CHART CHASE CHEAP CHECK CHEST CHIEF CHILD CLAIM CLASS CLEAN CLEAR CLIMB CLOCK CLOUD COAST COUNT COURT COVER CRAFT CRANE CRASH CREAM CROWD CROWN DANCE DELTA DREAM DRESS DRINK DRIVE EAGLE EARTH ENJOY ENTER EQUAL EVENT FAITH FEAST FIELD FIGHT FINAL FLAME FLASH FLOOR FOCUS FORCE FRAME FRESH FRONT FRUIT GHOST GIANT GLASS GLOBE GRACE GRAIN GRAND GRAPE GRASS GREAT GREEN GUARD GUEST GUIDE HAPPY HEART HONEY HORSE HOTEL HOUSE HUMAN IMAGE JUICE KNIFE LASER LAUGH LEMON LEVEL LIGHT LIMIT LUCKY MAGIC MANGO MATCH METAL MONEY MOTOR MOUSE MUSIC NIGHT NOBLE OCEAN OLIVE ORBIT PAINT PANEL PAPER PARTY PEACE PHONE PIANO PILOT PLANE PLANT PLATE POINT POWER PRIDE PRIME PRIZE QUEEN QUICK QUIET RADIO RAISE RANGE RAPID REACH RIVER ROBOT ROUND ROYAL SCALE SCORE SHAPE SHARE SHARK SHINE SHORE SKILL SLEEP SMART SMILE SNAKE SOLAR SOUND SPACE SPARK SPEED SPICE SPORT STAGE STAIR STAND START STEAM STEEL STONE STORM STORY SUGAR SWEET TABLE TEACH TIGER TOAST TOWER TRACK TRAIN TRUST TRUTH UNCLE UNITY VALUE VOICE WATCH WATER WHALE WHEEL WORLD YOUTH ZEBRA".split(" ");
+const W4="ABLE ACID ARMY AWAY BABY BACK BALL BAND BANK BASE BATH BEAR BEAT BEEF BELL BELT BEST BIKE BIRD BLUE BOAT BODY BONE BOOK BOSS BOWL BULB BURN BUSY CAKE CALL CALM CAMP CARD CARE CART CASE CASH CAVE CHEF CHIP CITY CLAP CLUB COAL COAT CODE COIN COLD COOK COOL COPY CORN CREW CROP CUBE DARK DATA DATE DAWN DEAL DEAR DEER DESK DIAL DIET DISH DOOR DOVE DRUM DUCK DUST EARN EAST EASY EDGE EPIC FACE FACT FAIR FALL FARM FAST FIRE FISH FLAG FLAT FOOD FORM FORT FUEL GAME GATE GIFT GIRL GOAL GOAT GOLD GOLF GOOD GRID HAIR HALF HALL HAND HARD HEAT HELP HERO HILL HOME HOPE HORN HOUR IDEA IRON JOKE JUMP KING KITE KNOT LAKE LAMP LAND LEAF LIFE LIME LINE LION LOCK LOOP LORD LOVE LUCK MAIL MAIN MAKE MALL MATH MEAL MILK MIND MINE MOON MOVE NAME NEST NEWS NICE NOTE OPEN OVEN PACK PAGE PARK PATH PEAK PINK PLAN PLAY POEM POOL PORT RACE RAIN RICE RICH RIDE RING RISE ROAD ROCK ROLE ROOF ROOM ROSE RULE SAFE SALT SAND SEAT SEED SHIP SHOP SHOW SIGN SILK SING SNOW SOAP SOFA SOIL SONG SOUP STAR STEP SUIT SWIM TALK TANK TEAM TENT TIME TOOL TOUR TOWN TREE TRIP TUNE VIEW VOTE WALK WALL WARM WAVE WIND WING WISE WOLF WOOD WORD WORK YARD ZONE".split(" ");
+const SET=new Set([...W5,...W4]);
 const LET="EEEEEEEAAAAARRRRIIIIOOOOTTTTNNNNSSSSLLLCCCUUUDDDPPMMHHGGBBFYWKV".split("");
+const HINT_COST=25;
 const $=id=>document.getElementById(id);
 const board=$("board");
-let S=null,P=null,A=null,AC=null;
+let S=null,P=null,A=null,AC=null,N=5,MID=2,Z=20;
 
-let save={level:1,coins:0,stars:{},fd:{},snd:true,hap:true};
-try{const x=JSON.parse(localStorage.getItem("wordlock")||"null");if(x)save=Object.assign(save,x)}catch(e){}
+let save={level:1,coins:75,stars:{},fd:{},snd:true,hap:true,v:2};
+try{const x=JSON.parse(localStorage.getItem("wordlock")||"null");if(x){save=Object.assign(save,x);if(x.v!==2){save.coins+=50;save.v=2}}}catch(e){}
 const persist=()=>{try{localStorage.setItem("wordlock",JSON.stringify(save))}catch(e){}};
 
 /* ---------- haptics: Android vibrate, iOS switch-toggle tick ---------- */
@@ -106,41 +111,60 @@ const detent=()=>{click(.5);hapt(7)};
 const seat=()=>{click(.9);tone(150,.08,"triangle",.12);hapt(16)};
 const chime=()=>[660,880,1320,1760].forEach((f,i)=>setTimeout(()=>tone(f,.5,"sine",.09),i*110));
 
+/* ---------- difficulty curve ---------- */
+// Levels 1-10: 4x4 warm-up. 11+: 5x5. Cross locks from level 16, every 4th level.
+function spec(level){
+  if(level<=10)return{n:4,m:level<=3?2:level<=7?3:4,cross:false};
+  const m=level<=15?3:level<=22?4:level<=30?5:Math.min(10,5+Math.floor((level-30)/10)+1);
+  return{n:5,m,cross:level>=16&&level%4===0};
+}
+
 /* ---------- puzzle ---------- */
 function rng(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function shift(g,t,i,k){k=((k%N)+N)%N;if(!k)return g;const n=g.map(r=>r.slice());for(let j=0;j<N;j++){if(t==="r")n[i][j]=g[i][(j-k+N)%N];else n[j][i]=g[(j-k+N)%N][i]}return n}
-const won=(g,a,b)=>g[MID].join("")===a&&(!b||g.map(r=>r[MID]).join("")===b);
+function shift(g,t,i,k){const n=g.length;k=((k%n)+n)%n;if(!k)return g;const o=g.map(r=>r.slice());for(let j=0;j<n;j++){if(t==="r")o[i][j]=g[i][(j-k+n)%n];else o[j][i]=g[(j-k+n)%n][i]}return o}
+const key=g=>g.map(r=>r.join("")).join("");
+function wonG(g,a,b){const m=Math.floor(g.length/2);return g[m].join("")===a&&(!b||g.map(r=>r[m]).join("")===b)}
 
 function make(level){
+  const sp=spec(level),n=sp.n,mid=Math.floor(n/2),list=n===4?W4:W5;
   const R=rng(level*7919+13),pick=a=>a[Math.floor(R()*a.length)];
-  const cross=level>=6&&level%2===0;
-  const a=pick(W);let b=null;
-  if(cross){const c=W.filter(w=>w!==a&&w[MID]===a[MID]);if(c.length)b=pick(c)}
-  const g=Array.from({length:N},()=>Array.from({length:N},()=>pick(LET)));
-  g[MID]=a.split("");
-  if(b)for(let r=0;r<N;r++)g[r][MID]=b[r];
-  const m=Math.min(2+Math.floor(level/2),12)+(b?1:0);
-  let s;
-  do{s=g;let last="";for(let n=0;n<m;n++){let t,i;do{t=R()<.5?"r":"c";i=Math.floor(R()*N)}while(t+i===last);last=t+i;s=shift(s,t,i,1+Math.floor(R()*4))}}while(won(s,a,b));
-  return{level,a,b,grid:s,par:m,moves:0,hist:[],done:false};
+  const a=pick(list);let b=null;
+  if(sp.cross){const c=list.filter(w=>w!==a&&w[mid]===a[mid]);if(c.length)b=pick(c)}
+  const g=Array.from({length:n},()=>Array.from({length:n},()=>pick(LET)));
+  g[mid]=a.split("");
+  if(b)for(let r=0;r<n;r++)g[r][mid]=b[r];
+  const m=sp.m+(b?1:0);
+  let states,moves;
+  do{states=[g];moves=[];let s=g,last="";for(let x=0;x<m;x++){let t,i;do{t=R()<.5?"r":"c";i=Math.floor(R()*n)}while(t+i===last);last=t+i;const k=1+Math.floor(R()*(n-1));moves.push([t,i,k]);s=shift(s,t,i,k);states.push(s)}}while(wonG(states[m],a,b));
+  return{level,n,a,b,grid:states[m],par:m,moves:0,hist:[],done:false,path:states.map(key),pmoves:moves,hint:null};
 }
 
 function load(l){
-  S=make(l);save.fd=save.fd||{};S.found=save.fd[l]=save.fd[l]||[];
+  S=make(l);N=S.n;MID=Math.floor(N/2);Z=100/N;
+  board.style.setProperty("--z",Z+"%");
+  board.style.setProperty("--fs",N===4?"clamp(28px,11vw,48px)":"clamp(22px,8vw,36px)");
+  save.fd=save.fd||{};S.found=save.fd[l]=save.fd[l]||[];
   $("win").classList.remove("show");$("case").classList.remove("open");render();slots();
 }
 
 function render(drag){
-  const g=S.grid;let h='<div class="band" style="left:2px;right:2px;top:40%;height:20%"></div>';
-  if(S.b)h+='<div class="band" style="top:2px;bottom:2px;left:40%;width:20%"></div>';
+  const g=S.grid,h0=S.hint;
+  let h=`<div class="band" style="left:2px;right:2px;top:${MID*Z}%;height:${Z}%"></div>`;
+  if(S.b)h+=`<div class="band" style="top:2px;bottom:2px;left:${MID*Z}%;width:${Z}%"></div>`;
   const p=drag?((drag.p%100)+100)%100:0;
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){
     const ch=g[r][c];
     const inLine=drag&&((drag.t==="r"&&drag.i===r)||(drag.t==="c"&&drag.i===c));
+    const hinted=!drag&&h0&&((h0.t==="r"&&h0.i===r)||(h0.t==="c"&&h0.i===c));
     const on=!inLine&&((r===MID&&S.a[c]===ch)||(S.b&&c===MID&&S.b[r]===ch));
-    const cls="t"+(on?" on":"")+(inLine?" mv":"");
-    if(inLine){for(const k of[-1,0,1]){const x=drag.t==="r"?c*20+p+k*100:c*20,y=drag.t==="c"?r*20+p+k*100:r*20;h+=`<div class="${cls}" style="left:${x}%;top:${y}%"><i>${ch}</i></div>`}}
-    else h+=`<div class="${cls}" style="left:${c*20}%;top:${r*20}%"><i>${ch}</i></div>`;
+    const cls="t"+(on?" on":"")+(inLine?" mv":"")+(hinted?" hint":"");
+    if(inLine){for(const k of[-1,0,1]){const x=drag.t==="r"?c*Z+p+k*100:c*Z,y=drag.t==="c"?r*Z+p+k*100:r*Z;h+=`<div class="${cls}" style="left:${x}%;top:${y}%"><i>${ch}</i></div>`}}
+    else h+=`<div class="${cls}" style="left:${c*Z}%;top:${r*Z}%"><i>${ch}</i></div>`;
+  }
+  if(h0&&!drag){
+    const k=h0.k,steps=Math.abs(k),arrow=h0.t==="r"?(k>0?"→":"←"):(k>0?"↓":"↑");
+    const x=h0.t==="r"?50:(h0.i+.5)*Z,y=h0.t==="r"?(h0.i+.5)*Z:50;
+    h+=`<div class="arrow" style="left:${x}%;top:${y}%">${arrow}${steps>1?" ×"+steps:""}</div>`;
   }
   board.innerHTML=h;
 }
@@ -151,13 +175,46 @@ function slots(){
   $("t2").innerHTML=S.b?S.b.split("").map((ch,i)=>`<div class="slot${col[i]===ch?" ok":""}">${ch}</div>`).join(""):"";
   $("hint").textContent=S.b?"Cross lock: top word across the gold row, bottom word down the gold column":"Roll this word into the gold window";
   $("lv").textContent=S.level;$("coins").textContent=save.coins;$("mv").textContent=S.moves;$("par").textContent=S.par;
+  $("hint-btn").textContent=`Hint · ${HINT_COST}`;
 }
 
-function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),1500)}
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),1700)}
 
 function bonus(){
   const lines=[];for(let r=0;r<N;r++)lines.push(S.grid[r].join(""));for(let c=0;c<N;c++)lines.push(S.grid.map(x=>x[c]).join(""));
   for(const w of lines)if(SET.has(w)&&w!==S.a&&w!==S.b&&!S.found.includes(w)){S.found.push(w);save.coins+=5;persist();toast("Bonus word "+w+" +5");tone(1046,.3,"sine",.08);haptPattern([10,60,10])}
+}
+
+/* ---------- hints ---------- */
+const norm=k=>{k=((k%N)+N)%N;return k>N/2?k-N:k};
+function quickSolve(g,depth){
+  // iterative deepening up to depth: returns first move of a winning sequence
+  const lines=[];for(let i=0;i<N;i++)for(const t of["r","c"])for(let k=1;k<N;k++)lines.push([t,i,k]);
+  function dfs(s,d,lastLine){if(wonG(s,S.a,S.b))return[];if(!d)return null;for(const mv of lines){if(mv[0]+mv[1]===lastLine)continue;const r=dfs(shift(s,mv[0],mv[1],mv[2]),d-1,mv[0]+mv[1]);if(r)return[mv,...r]}return null}
+  for(let d=1;d<=depth;d++){const r=dfs(g,d,"");if(r&&r.length)return r[0]}
+  return null;
+}
+function pathMove(g){const j=S.path.indexOf(key(g));if(j>0){const [t,i,k]=S.pmoves[j-1];return[t,i,-k]}return null}
+function findHint(){
+  let mv=quickSolve(S.grid,3);
+  if(mv)return{mv};
+  mv=pathMove(S.grid);
+  if(mv)return{mv};
+  // the scramble start (hist[0]) is always on the path, so this loop always finds a rewind point
+  for(let x=S.hist.length-1;x>=0;x--){const m=pathMove(S.hist[x]);if(m)return{mv:m,rewind:x}}
+  const last=S.pmoves[S.pmoves.length-1];return{mv:[last[0],last[1],-last[2]],rewind:0};
+}
+function useHint(){
+  if(S.done||A||P)return;
+  if(S.hint){toast("Follow the green line first");return}
+  if(save.coins<HINT_COST){toast(`Need ${HINT_COST} coins. Earn them with stars and bonus words`);hapt(30);return}
+  audioInit();
+  const h=findHint();
+  save.coins-=HINT_COST;persist();
+  if(h.rewind!==undefined&&S.hist[h.rewind]){S.grid=S.hist[h.rewind];S.hist=S.hist.slice(0,h.rewind);toast("Rewound to your last good position")}
+  const [t,i,k]=h.mv;S.hint={t,i,k:norm(k)};
+  tone(880,.2,"sine",.08);haptPattern([12,50,12]);
+  render();slots();
 }
 
 /* ---------- sparks ---------- */
@@ -176,7 +233,7 @@ function stepFx(){
 }
 
 function win(){
-  S.done=true;
+  S.done=true;S.hint=null;
   const st=S.moves<=S.par?3:S.moves<=S.par+3?2:1,prev=save.stars[S.level]||0,gain=Math.max(0,st-prev)*10;
   save.stars[S.level]=Math.max(prev,st);save.coins+=gain;if(save.level<=S.level)save.level=S.level+1;persist();
   $("stars").innerHTML=[1,2,3].map(i=>`<span class="${i<=st?"":"off"}">★</span>`).join("");
@@ -187,7 +244,7 @@ function win(){
 }
 
 function commit(t,i,k){
-  if(((k%N)+N)%N){S.hist.push(S.grid);S.grid=shift(S.grid,t,i,k);S.moves++;seat();render();slots();bonus();if(won(S.grid,S.a,S.b))win()}
+  if(((k%N)+N)%N){S.hist.push(S.grid);S.grid=shift(S.grid,t,i,k);S.moves++;S.hint=null;seat();render();slots();bonus();if(wonG(S.grid,S.a,S.b))win()}
   else render();
 }
 
@@ -204,26 +261,27 @@ board.addEventListener("pointermove",e=>{
   if(!P.t){if(Math.hypot(dx,dy)<7)return;P.t=Math.abs(dx)>Math.abs(dy)?"r":"c";P.i=P.t==="r"?P.r:P.c;hapt(4)}
   P.p=(P.t==="r"?dx:dy)/P.w*100;
   const now=performance.now(),dt=Math.max(1,now-P.lt);P.v=P.v*.6+((P.p-P.lp)/dt)*.4;P.lt=now;P.lp=P.p;
-  const cell=Math.round(P.p/20);if(cell!==P.cell){P.cell=cell;detent()}
+  const cell=Math.round(P.p/Z);if(cell!==P.cell){P.cell=cell;detent()}
   render({t:P.t,i:P.i,p:P.p});
 });
 const end=()=>{
-  if(!P)return;const q=P;P=null;if(!q.t)return;
-  const fling=Math.max(-60,Math.min(60,q.v*110));
-  const k=Math.round((q.p+fling)/20),from=q.p,to=k*20,dur=Math.min(420,160+Math.abs(to-from)*4),t0=performance.now();
+  if(!P)return;const q=P;P=null;if(!q.t){render();return}
+  const fling=Math.max(-3*Z,Math.min(3*Z,q.v*110));
+  const k=Math.round((q.p+fling)/Z),from=q.p,to=k*Z,dur=Math.min(420,160+Math.abs(to-from)*4),t0=performance.now();
   let cell=q.cell;
   A=true;
   const ease=x=>{const c=1.4;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
   (function step(now){
     const x=Math.min(1,(now-t0)/dur),p=from+(to-from)*ease(x);
-    const c=Math.round(p/20);if(c!==cell){cell=c;detent()}
+    const c=Math.round(p/Z);if(c!==cell){cell=c;detent()}
     render({t:q.t,i:q.i,p});
     if(x<1)requestAnimationFrame(step);else{A=null;commit(q.t,q.i,k)}
   })(t0);
 };
 board.addEventListener("pointerup",end);board.addEventListener("pointercancel",end);
 
-$("undo").addEventListener("click",()=>{if(S.done||A||!S.hist.length)return;S.grid=S.hist.pop();S.moves=Math.max(0,S.moves-1);click(.6);hapt(10);render();slots()});
+$("hint-btn").addEventListener("click",useHint);
+$("undo").addEventListener("click",()=>{if(S.done||A||!S.hist.length)return;S.grid=S.hist.pop();S.moves=Math.max(0,S.moves-1);S.hint=null;click(.6);hapt(10);render();slots()});
 $("reset").addEventListener("click",()=>{hapt(12);load(S.level)});
 $("next").addEventListener("click",()=>{hapt(12);load(S.level+1)});
 function optUI(){$("snd").textContent=save.snd?"Sound on":"Sound off";$("snd").setAttribute("aria-pressed",save.snd);$("hap").textContent=save.hap?"Haptics on":"Haptics off";$("hap").setAttribute("aria-pressed",save.hap)}
@@ -232,7 +290,7 @@ $("hap").addEventListener("click",()=>{save.hap=!save.hap;persist();optUI();hapt
 
 function start(d){
   optUI();load(save.level||1);
-  if(d&&d.level===S.level&&Array.isArray(d.grid)){S.grid=d.grid;S.moves=d.moves|0;render();slots()}
+  if(d&&d.level===S.level&&Array.isArray(d.grid)&&d.grid.length===N){S.grid=d.grid;S.moves=d.moves|0;render();slots()}
 }
 window.claude?.hot?.snapshot?.(()=>S?{level:S.level,grid:S.grid,moves:S.moves}:{});
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
