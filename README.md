@@ -1,79 +1,34 @@
-# IRUGA — Where Serious Engineering Begins
+# IRUGA — Fabrication & Engineering Studio
 
-Fabrication & Innovation Studio — Fort Portal, Western Uganda.
+**Website:** https://olimiarc.github.io/iruga
 
-## Hosting on GitHub Pages (Free)
+IRUGA is a fabrication, robotics and engineering studio in western Uganda. It builds working systems from first principles: embedded sensing, electromagnetic hardware, industrial fabrication and electrical installations.
 
-### Step 1 — Create a GitHub account
-Go to [github.com](https://github.com) and sign up if you don't have an account.
+This repository holds the studio's website.
 
-### Step 2 — Create a new repository
-- Click the **+** icon → **New repository**
-- Name it exactly: `iruga` (or anything you want — this only matters for the free URL)
-- Set it to **Public**
-- Click **Create repository**
+## What IRUGA works on
 
-### Step 3 — Upload the file
-- Click **Add file** → **Upload files**
-- Upload `index.html`
-- At the bottom, click **Commit changes**
+| | Discipline | Focus |
+|---|---|---|
+| D-01 | Electromagnetics | Induction heating, ZVS oscillators, resonant power transfer |
+| D-02 | Materials & Chemistry | Ferrofluids, piezoresistive composites, electroforming, cast cement |
+| D-03 | Embedded Systems | ESP32 sensing, Wi-Fi CSI signal processing, distributed nodes, custom firmware |
+| D-04 | Industrial Fabrication | CNC routing, structural steel, concrete casting, glass cutting |
+| D-05 | Optical & Lighting | LED matrix systems, fibre-optic diffusion, architectural lighting |
+| D-06 | Electronics Repair | Board-level diagnostics, amplifier and speaker restoration |
 
-### Step 4 — Enable GitHub Pages
-- Go to your repo → **Settings** → **Pages** (left sidebar)
-- Under **Source**, select **Deploy from a branch**
-- Branch: `main`, folder: `/ (root)`
-- Click **Save**
+**Active build: SPECTRE**, a sensing platform that uses electromagnetic field detection and signal processing to get precise measurements from minimal hardware.
 
-Your site will be live at:
-`https://YOUR-USERNAME.github.io/iruga/`
+Education programmes run in technical partnership with S-Tartex, teaching youth hands-on STEM skills.
 
----
+## About the site
 
-## Pointing a Custom Domain at GitHub Pages
+- A single self-contained `index.html` in hand-written HTML, CSS and JavaScript, with no framework and no build step
+- Responsive, with a mobile drawer navigation and scroll-reveal animations
+- Hosted free on GitHub Pages
 
-This is the recommended approach — professional, free hosting + your own domain.
+To run it locally, open `index.html` in a browser.
 
-### Buy a cheap domain
-Good registrars for affordable domains:
-- **Porkbun** (porkbun.com) — often under $10/yr, clean interface
-- **Namecheap** (namecheap.com) — reliable, good prices
-- **Cloudflare Registrar** (cloudflare.com) — sells at cost, no markup
+## Contact
 
-Good domain ideas: `iruga.studio`, `iruga.co`, `irugastudio.com`  
-`.studio` domains are often ~$10–15/yr and fit the brand perfectly.
-
-### Connect the domain (after buying)
-
-**1. In your domain registrar's DNS settings, add these records:**
-
-| Type  | Name | Value                    |
-|-------|------|--------------------------|
-| A     | @    | 185.199.108.153          |
-| A     | @    | 185.199.109.153          |
-| A     | @    | 185.199.110.153          |
-| A     | @    | 185.199.111.153          |
-| CNAME | www  | YOUR-USERNAME.github.io  |
-
-**2. In GitHub Pages settings:**
-- Under **Custom domain**, type your domain (e.g. `iruga.studio`)
-- Click **Save**
-- Wait 10–30 minutes for DNS to propagate
-- Check **Enforce HTTPS** once it appears (gives you the padlock — free SSL)
-
-### Is GitHub Pages respectable?
-
-Yes — completely. GitHub Pages is used by:
-- Major open source projects (Bootstrap, Vue.js, React)
-- Portfolios of engineers at top companies worldwide
-- Startups as landing pages before they need a server
-
-What matters is the domain on the address bar. Once you point `iruga.studio` at it, nobody knows or cares that it's GitHub Pages. The site loads fast (served from GitHub's CDN globally), has free HTTPS, and has essentially 100% uptime. For a studio site that doesn't need a backend, it's the correct choice.
-
----
-
-## Files
-
-```
-iruga-site/
-└── index.html   ← the entire site (single file)
-```
+**Olimi Archangel**, founder. Electrical Engineering, Kampala International University.
