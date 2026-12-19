@@ -23,7 +23,7 @@ h1{margin:0;font:32px/1.05 'Archivo Black',system-ui,sans-serif;background:linea
 .stat{display:flex;gap:14px;font-weight:600;color:var(--soft)}
 .stat b{color:var(--hot)}
 </style>
-<header><h1>Wordlock</h1><div class="stat"><span>Level <b id="lv">1</b></span><span>Coins <b id="coins">0</b></span></div></header>
+<header><h1>Wordlock</h1><div class="stat"><span><span id="lvl">Level</span> <b id="lv">1</b></span><span>Coins <b id="coins">0</b></span></div></header>
 
 <style>
 .target{padding:6px 16px 14px;text-align:center}
@@ -33,7 +33,7 @@ h1{margin:0;font:32px/1.05 'Archivo Black',system-ui,sans-serif;background:linea
 .slot.ok{background:linear-gradient(180deg,#fff0b8,var(--hot));color:var(--tink);border-color:#fff0b8;transform:translateY(-2px);box-shadow:0 0 14px rgba(255,211,92,.55)}
 #t2:not(:empty){margin-top:8px}
 </style>
-<section class="target"><p id="hint">Roll this word into the gold window</p><div class="slots" id="t1"></div><div class="slots" id="t2"></div></section>
+<section class="target"><p id="hint">Roll this word into the gold window</p><div class="slots" id="t1"></div><div class="slots" id="t2"></div><div class="ghost" id="ghost" hidden><span id="gname"></span><div class="gbar"><i id="gfill"></i></div><span id="gtime"></span></div></section>
 
 <style>
 .case{position:relative;padding:22px 16px 0}
@@ -44,6 +44,8 @@ h1{margin:0;font:32px/1.05 'Archivo Black',system-ui,sans-serif;background:linea
 .frame{position:relative;padding:16px;border-radius:22px;background:linear-gradient(145deg,#f6d98e,var(--brass) 30%,var(--brass2) 68%,#e4bf6c);box-shadow:0 24px 50px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.3)}
 .screw{position:absolute;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c8,#a77d2e 60%,#5a3f12);box-shadow:0 1px 1px rgba(0,0,0,.5)}
 .screw::after{content:"";position:absolute;left:1px;right:1px;top:4px;height:2px;background:#4a3310;transform:rotate(35deg)}
+.case.big{padding:22px 6px 0}.case.big .frame{padding:8px}.case.big .win{inset:8px}.case.big .t{padding:2.5px}.case.big .t i{border-radius:7px}
+.slots.sm{gap:5px}.slots.sm .slot{width:36px;height:42px;font-size:19px}
 .s1{left:4px;top:4px}.s2{right:4px;top:4px}.s3{left:4px;bottom:4px}.s4{right:4px;bottom:4px}
 #board{position:relative;width:100%;aspect-ratio:1;border-radius:12px;overflow:hidden;background:linear-gradient(180deg,#1d110b,#0e0805);touch-action:none;cursor:grab;box-shadow:inset 0 6px 16px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.35)}
 #board::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.6),transparent 13%,transparent 87%,rgba(0,0,0,.6)),linear-gradient(180deg,rgba(0,0,0,.6),transparent 13%,transparent 87%,rgba(0,0,0,.6))}
@@ -66,7 +68,7 @@ h1{margin:0;font:32px/1.05 'Archivo Black',system-ui,sans-serif;background:linea
 .toast{position:absolute;left:50%;top:22px;transform:translate(-50%,-60%);background:linear-gradient(180deg,#b6f2c9,#6fd497);color:#0d2416;font-weight:600;padding:6px 14px;border-radius:999px;opacity:0;transition:.3s;white-space:nowrap;z-index:7;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.4)}
 .toast.show{opacity:1;transform:translate(-50%,-110%)}
 </style>
-<section class="case" id="case"><div class="latch l"></div><div class="latch r"></div><div class="frame"><span class="screw s1"></span><span class="screw s2"></span><span class="screw s3"></span><span class="screw s4"></span><div id="board" aria-label="Letter grid"></div><div class="win" id="win"><h2>Unlocked</h2><div class="stars" id="stars"></div><p id="wmsg"></p><button id="next">Next lock</button></div><canvas id="fx"></canvas></div><div class="toast" id="toast"></div></section>
+<section class="case" id="case"><div class="latch l"></div><div class="latch r"></div><div class="frame"><span class="screw s1"></span><span class="screw s2"></span><span class="screw s3"></span><span class="screw s4"></span><div id="board" aria-label="Letter grid"></div><div class="win" id="win"><h2 id="wtitle">Unlocked</h2><div class="stars" id="stars"></div><p id="wmsg"></p><div class="wbtn"><button id="share" hidden>Share result</button><button id="retry" hidden>Retry</button><button id="chalbtn" hidden>Challenge a friend</button><button id="next">Next lock</button></div></div><canvas id="fx"></canvas></div><div class="toast" id="toast"></div></section>
 
 <style>
 .bar{padding:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -74,49 +76,140 @@ h1{margin:0;font:32px/1.05 'Archivo Black',system-ui,sans-serif;background:linea
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .how{margin:0;padding:0 18px 12px;color:var(--soft);font-size:15px}
 .opts{display:flex;gap:8px;padding:0 16px 10px;flex-wrap:wrap}
+.wbtn{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+[hidden]{display:none!important}
 </style>
-<section class="bar"><div class="mv">Moves <b id="mv">0</b> · par <b id="par">0</b></div><div class="btns"><button id="hint-btn">Hint · 25</button><button id="undo">Undo</button><button id="reset">Restart</button></div></section>
-<p class="how">Drag a row sideways or a column up and down. Flick it to spin further. Tiles roll around the edge like lock dials. Spell the target in the gold window to open the case. Any other real word you roll into a row or column pays bonus coins. Stuck? A hint costs 25 coins and shows your next move.</p>
-<div class="opts"><button class="ghost" id="snd" aria-pressed="true">Sound on</button><button class="ghost" id="hap" aria-pressed="true">Haptics on</button></div>
+<section class="bar"><div class="mv" id="mvbox">Moves <b id="mv">0</b> · par <b id="par">0</b></div><div class="mv" id="cbox" hidden>⏱ <b id="ctime">60</b>s · Score <b id="cscore">0</b></div><div class="btns"><button id="hint-btn">Hint · 25</button><button id="undo">Undo</button><button id="reset">Restart</button></div></section>
+<p class="how" id="how">Drag a row sideways or a column up and down. Flick it to spin further. Tiles roll around the edge like lock dials. Spell the target in the gold window to open the case. Any other real word you roll into a row or column pays bonus coins. Stuck? A hint costs 25 coins and shows your next move.</p>
+<div class="opts"><button id="levels">Levels</button><button id="daily">Daily lock</button><button id="clue">Clue mode</button><button class="ghost" id="snd" aria-pressed="true">Sound on</button><button class="ghost" id="hap" aria-pressed="true">Haptics: Subtle</button><button class="ghost" id="about-btn">About</button></div>
+
+<style>
+.map{position:fixed;inset:0;z-index:20;background:radial-gradient(120% 80% at 50% 0%,var(--bg),var(--bg2));animation:mapin .22s ease-out}
+@keyframes mapin{from{transform:translateY(24px);opacity:0}}
+.map .in{max-width:480px;height:100%;margin:0 auto;display:flex;flex-direction:column}
+.mhead{display:flex;align-items:center;gap:12px;padding:14px 16px 10px;border-bottom:1px solid rgba(230,200,150,.2)}
+.mhead h2{margin:0;flex:1;font:28px/1.05 'Archivo Black',system-ui,sans-serif;background:linear-gradient(180deg,#fbe3a4,var(--brass) 55%,#9c7128);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mhead .tot{font-weight:600;color:var(--soft)}.mhead .tot b{color:var(--hot)}
+.mhead button{min-width:44px;padding:0;font-size:20px}
+.mgrid{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px 16px 28px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-content:start}
+.msec{grid-column:1/-1;margin:12px 0 0;color:var(--soft);font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.lv{position:relative;height:clamp(72px,19vw,100px);padding:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:22px/1 'Archivo Black',system-ui,sans-serif;contain:layout paint}
+.lv .st{font:12px/1 system-ui,sans-serif;letter-spacing:1px;color:#5a3f12}.lv .st i{font-style:normal;opacity:.28}
+.lv .x{position:absolute;top:4px;right:6px;font:11px/1 system-ui,sans-serif;color:#5a3f12}
+.lv.cur{box-shadow:0 0 0 3px var(--hot),0 0 18px rgba(255,211,92,.65),0 2px 0 #5a3f12}
+.ghost{display:flex;align-items:center;gap:8px;max-width:330px;margin:10px auto 0;font-size:13px;font-weight:600;color:var(--soft)}
+.gbar{flex:1;height:8px;border-radius:4px;background:rgba(0,0,0,.4);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.6)}
+.gbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8fe3ac,#d9f7c4);border-radius:4px}
+.ghost.done .gbar i{background:linear-gradient(90deg,#ffb36b,#ffd35c)}
+.nml{display:flex;flex-direction:column;gap:6px;margin:6px 0 16px;color:var(--soft);font-weight:600}
+.nml input{font:16px Archivo,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid rgba(230,200,150,.4);background:rgba(0,0,0,.3);color:var(--ink)}
+.win p{white-space:pre-line}
+#chtext{white-space:pre-line;font-size:17px;color:var(--ink)}
+.abody{padding:8px 18px 28px;overflow-y:auto;color:var(--soft)}.abody b{color:var(--ink)}
+.target p.clue{font-size:19px;line-height:1.35;color:var(--ink);font-style:italic;margin-bottom:12px}
+#cbox.low #ctime{color:#ff9a8a}
+.lv.lock{background:rgba(0,0,0,.32);border-color:rgba(230,200,150,.18);color:#8a7458;box-shadow:inset 0 2px 6px rgba(0,0,0,.6);font-size:18px}
+.lv .sz{position:absolute;top:5px;left:7px;font:10px/1 system-ui,sans-serif;font-weight:600;color:#5a3f12}
+.lv.lock .st,.lv.lock .x,.lv.lock .sz{color:#6d5a44}
+</style>
+<div class="map" id="map" hidden role="dialog" aria-modal="true" aria-label="Level select"><div class="in"><div class="mhead"><h2>Levels</h2><span class="tot">★ <b id="mtot">0</b></span><button class="ghost" id="mclose" aria-label="Close level select">✕</button></div><div class="mgrid" id="mgrid"></div></div></div>
+<div class="map" id="chal" hidden role="dialog" aria-modal="true" aria-label="Friend challenge"><div class="in"><div class="mhead"><h2 id="chtitle">Challenge a friend</h2><button class="ghost" id="chclose" aria-label="Close">✕</button></div><div class="abody">
+<p id="chtext"></p>
+<label class="nml" id="nmrow">Your first name (optional)<input id="nm" maxlength="16" autocomplete="given-name" placeholder="e.g. Ama"></label>
+<div class="wbtn"><button id="chgo">Share challenge</button></div>
+</div></div></div>
+<div class="map" id="about" hidden role="dialog" aria-modal="true" aria-label="About Wordlock"><div class="in"><div class="mhead"><h2>About</h2><button class="ghost" id="aclose" aria-label="Close about">✕</button></div><div class="abody">
+<p><b>Wordlock</b> by IRUGA Studios.</p>
+<p>Roll the rows and columns like the dials of a briefcase lock until the word sits in the gold window.</p>
+<p><b>Clue mode</b> clues were written for Wordlock.</p>
+<p>Word lists are derived from SCOWL (Spell Checker Oriented Word Lists) by Kevin Atkinson, used under its permissive licence, and ranked with public word-frequency lists.</p>
+<p>Font: Archivo, SIL Open Font License.</p>
+</div></div></div>
 
 </div>
+<script src="words.js"></script>
+<script src="clues.js"></script>
 <script>
 {
-const W5="ABOUT ABOVE ACTOR ADULT AFTER AGAIN AGENT ALARM ALBUM ALERT ALIVE ALLOW ALONE ANGEL ANGER APPLE ARENA ARGUE ARMOR ARROW AWARD BADGE BAKER BEACH BEAST BEGIN BENCH BIRTH BLADE BLAME BLANK BLAST BLEND BLOCK BLOOD BOARD BOOST BRAIN BRAND BRAVE BREAD BREAK BRICK BRIDE BRING BROWN BUILD CABLE CAMEL CANDY CARGO CHAIN CHAIR CHALK CHARM CHART CHASE CHEAP CHECK CHEST CHIEF CHILD CLAIM CLASS CLEAN CLEAR CLIMB CLOCK CLOUD COAST COUNT COURT COVER CRAFT CRANE CRASH CREAM CROWD CROWN DANCE DELTA DREAM DRESS DRINK DRIVE EAGLE EARTH ENJOY ENTER EQUAL EVENT FAITH FEAST FIELD FIGHT FINAL FLAME FLASH FLOOR FOCUS FORCE FRAME FRESH FRONT FRUIT GHOST GIANT GLASS GLOBE GRACE GRAIN GRAND GRAPE GRASS GREAT GREEN GUARD GUEST GUIDE HAPPY HEART HONEY HORSE HOTEL HOUSE HUMAN IMAGE JUICE KNIFE LASER LAUGH LEMON LEVEL LIGHT LIMIT LUCKY MAGIC MANGO MATCH METAL MONEY MOTOR MOUSE MUSIC NIGHT NOBLE OCEAN OLIVE ORBIT PAINT PANEL PAPER PARTY PEACE PHONE PIANO PILOT PLANE PLANT PLATE POINT POWER PRIDE PRIME PRIZE QUEEN QUICK QUIET RADIO RAISE RANGE RAPID REACH RIVER ROBOT ROUND ROYAL SCALE SCORE SHAPE SHARE SHARK SHINE SHORE SKILL SLEEP SMART SMILE SNAKE SOLAR SOUND SPACE SPARK SPEED SPICE SPORT STAGE STAIR STAND START STEAM STEEL STONE STORM STORY SUGAR SWEET TABLE TEACH TIGER TOAST TOWER TRACK TRAIN TRUST TRUTH UNCLE UNITY VALUE VOICE WATCH WATER WHALE WHEEL WORLD YOUTH ZEBRA".split(" ");
-const W4="ABLE ACID ARMY AWAY BABY BACK BALL BAND BANK BASE BATH BEAR BEAT BEEF BELL BELT BEST BIKE BIRD BLUE BOAT BODY BONE BOOK BOSS BOWL BULB BURN BUSY CAKE CALL CALM CAMP CARD CARE CART CASE CASH CAVE CHEF CHIP CITY CLAP CLUB COAL COAT CODE COIN COLD COOK COOL COPY CORN CREW CROP CUBE DARK DATA DATE DAWN DEAL DEAR DEER DESK DIAL DIET DISH DOOR DOVE DRUM DUCK DUST EARN EAST EASY EDGE EPIC FACE FACT FAIR FALL FARM FAST FIRE FISH FLAG FLAT FOOD FORM FORT FUEL GAME GATE GIFT GIRL GOAL GOAT GOLD GOLF GOOD GRID HAIR HALF HALL HAND HARD HEAT HELP HERO HILL HOME HOPE HORN HOUR IDEA IRON JOKE JUMP KING KITE KNOT LAKE LAMP LAND LEAF LIFE LIME LINE LION LOCK LOOP LORD LOVE LUCK MAIL MAIN MAKE MALL MATH MEAL MILK MIND MINE MOON MOVE NAME NEST NEWS NICE NOTE OPEN OVEN PACK PAGE PARK PATH PEAK PINK PLAN PLAY POEM POOL PORT RACE RAIN RICE RICH RIDE RING RISE ROAD ROCK ROLE ROOF ROOM ROSE RULE SAFE SALT SAND SEAT SEED SHIP SHOP SHOW SIGN SILK SING SNOW SOAP SOFA SOIL SONG SOUP STAR STEP SUIT SWIM TALK TANK TEAM TENT TIME TOOL TOUR TOWN TREE TRIP TUNE VIEW VOTE WALK WALL WARM WAVE WIND WING WISE WOLF WOOD WORD WORK YARD ZONE".split(" ");
-const SET=new Set([...W5,...W4]);
+// Legacy built-in lists: fallback if words.js is missing, and the daily target pool before DCUT.
+const W5_OLD="ABOUT ABOVE ACTOR ADULT AFTER AGAIN AGENT ALARM ALBUM ALERT ALIVE ALLOW ALONE ANGEL ANGER APPLE ARENA ARGUE ARMOR ARROW AWARD BADGE BAKER BEACH BEAST BEGIN BENCH BIRTH BLADE BLAME BLANK BLAST BLEND BLOCK BLOOD BOARD BOOST BRAIN BRAND BRAVE BREAD BREAK BRICK BRIDE BRING BROWN BUILD CABLE CAMEL CANDY CARGO CHAIN CHAIR CHALK CHARM CHART CHASE CHEAP CHECK CHEST CHIEF CHILD CLAIM CLASS CLEAN CLEAR CLIMB CLOCK CLOUD COAST COUNT COURT COVER CRAFT CRANE CRASH CREAM CROWD CROWN DANCE DELTA DREAM DRESS DRINK DRIVE EAGLE EARTH ENJOY ENTER EQUAL EVENT FAITH FEAST FIELD FIGHT FINAL FLAME FLASH FLOOR FOCUS FORCE FRAME FRESH FRONT FRUIT GHOST GIANT GLASS GLOBE GRACE GRAIN GRAND GRAPE GRASS GREAT GREEN GUARD GUEST GUIDE HAPPY HEART HONEY HORSE HOTEL HOUSE HUMAN IMAGE JUICE KNIFE LASER LAUGH LEMON LEVEL LIGHT LIMIT LUCKY MAGIC MANGO MATCH METAL MONEY MOTOR MOUSE MUSIC NIGHT NOBLE OCEAN OLIVE ORBIT PAINT PANEL PAPER PARTY PEACE PHONE PIANO PILOT PLANE PLANT PLATE POINT POWER PRIDE PRIME PRIZE QUEEN QUICK QUIET RADIO RAISE RANGE RAPID REACH RIVER ROBOT ROUND ROYAL SCALE SCORE SHAPE SHARE SHARK SHINE SHORE SKILL SLEEP SMART SMILE SNAKE SOLAR SOUND SPACE SPARK SPEED SPICE SPORT STAGE STAIR STAND START STEAM STEEL STONE STORM STORY SUGAR SWEET TABLE TEACH TIGER TOAST TOWER TRACK TRAIN TRUST TRUTH UNCLE UNITY VALUE VOICE WATCH WATER WHALE WHEEL WORLD YOUTH ZEBRA".split(" ");
+const W4_OLD="ABLE ACID ARMY AWAY BABY BACK BALL BAND BANK BASE BATH BEAR BEAT BEEF BELL BELT BEST BIKE BIRD BLUE BOAT BODY BONE BOOK BOSS BOWL BULB BURN BUSY CAKE CALL CALM CAMP CARD CARE CART CASE CASH CAVE CHEF CHIP CITY CLAP CLUB COAL COAT CODE COIN COLD COOK COOL COPY CORN CREW CROP CUBE DARK DATA DATE DAWN DEAL DEAR DEER DESK DIAL DIET DISH DOOR DOVE DRUM DUCK DUST EARN EAST EASY EDGE EPIC FACE FACT FAIR FALL FARM FAST FIRE FISH FLAG FLAT FOOD FORM FORT FUEL GAME GATE GIFT GIRL GOAL GOAT GOLD GOLF GOOD GRID HAIR HALF HALL HAND HARD HEAT HELP HERO HILL HOME HOPE HORN HOUR IDEA IRON JOKE JUMP KING KITE KNOT LAKE LAMP LAND LEAF LIFE LIME LINE LION LOCK LOOP LORD LOVE LUCK MAIL MAIN MAKE MALL MATH MEAL MILK MIND MINE MOON MOVE NAME NEST NEWS NICE NOTE OPEN OVEN PACK PAGE PARK PATH PEAK PINK PLAN PLAY POEM POOL PORT RACE RAIN RICE RICH RIDE RING RISE ROAD ROCK ROLE ROOF ROOM ROSE RULE SAFE SALT SAND SEAT SEED SHIP SHOP SHOW SIGN SILK SING SNOW SOAP SOFA SOIL SONG SOUP STAR STEP SUIT SWIM TALK TANK TEAM TENT TIME TOOL TOUR TOWN TREE TRIP TUNE VIEW VOTE WALK WALL WARM WAVE WIND WING WISE WOLF WOOD WORD WORK YARD ZONE".split(" ");
+const WL=window.WL||null;
+const W5=WL?WL.W5.split(" "):W5_OLD,W4=WL?WL.W4.split(" "):W4_OLD;
+const W6=WL&&WL.W6?WL.W6.split(" "):[],W7=WL&&WL.W7?WL.W7.split(" "):[];
+const LISTS={4:W4,5:W5,6:W6,7:W7};
+const SET=new Set(WL?WL.WB.split(" "):[...W5_OLD,...W4_OLD]);
 const LET="EEEEEEEAAAAARRRRIIIIOOOOTTTTNNNNSSSSLLLCCCUUUDDDPPMMHHGGBBFYWKV".split("");
-const HINT_COST=25;
+const HINT_COST=25,CLUE_HINT=15;
+const CLUES=window.CL||{};
 const $=id=>document.getElementById(id);
 const board=$("board");
 let S=null,P=null,A=null,AC=null,N=5,MID=2,Z=20;
 
-let save={level:1,coins:75,stars:{},fd:{},snd:true,hap:true,v:2};
-try{const x=JSON.parse(localStorage.getItem("wordlock")||"null");if(x){save=Object.assign(save,x);if(x.v!==2){save.coins+=50;save.v=2}}}catch(e){}
+// hm = haptics mode: 0 Off, 1 Subtle (default), 2 Strong. hap (bool) is kept in sync for older builds.
+let save={level:1,coins:75,stars:{},fd:{},snd:true,hap:true,hm:1,v:3};
+try{const x=JSON.parse(localStorage.getItem("wordlock")||"null");if(x){save=Object.assign(save,x);const v=x.v||0;if(v<2)save.coins+=50;if(v<3||typeof x.hm!=="number")save.hm=x.hap===false?0:1;save.v=3}}catch(e){}
+if(!(save.hm>=0&&save.hm<=2))save.hm=1;save.hap=save.hm>0;
 const persist=()=>{try{localStorage.setItem("wordlock",JSON.stringify(save))}catch(e){}};
 
-/* ---------- haptics: Android vibrate, iOS switch-toggle tick ---------- */
+/* ---------- haptics ----------
+   Inside the Capacitor app: @capacitor/haptics. Capacitor's native side injects
+   window.Capacitor.Plugins.Haptics into the WebView, so no bundler/import is needed.
+   In a browser: navigator.vibrate (Android) or the iOS switch-toggle tick. */
+const CAP=window.Capacitor;
+const NH=(CAP&&typeof CAP.isNativePlatform==="function"&&CAP.isNativePlatform()&&CAP.Plugins&&CAP.Plugins.Haptics)||null;
+function nh(m,o){try{const p=NH[m](o);if(p&&p.catch)p.catch(()=>{})}catch(e){}}
 const canVib=typeof navigator.vibrate==="function";
 let hl=null;
 function iosTick(){try{if(!hl){hl=document.createElement("label");hl.style.cssText="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden";const i=document.createElement("input");i.type="checkbox";i.setAttribute("switch","");hl.appendChild(i);document.body.appendChild(hl)}hl.click()}catch(e){}}
-function hapt(ms){if(!save.hap)return;if(canVib){try{navigator.vibrate(ms)}catch(e){}}else iosTick()}
-function haptPattern(arr){if(!save.hap)return;if(canVib){try{navigator.vibrate(arr)}catch(e){}}else{let t=0;arr.forEach((d,i)=>{if(i%2===0)setTimeout(iosTick,t);t+=d})}}
+const hOn=()=>save.hm>0,strong=()=>save.hm===2;
+function hapt(ms){if(!hOn())return;if(canVib){try{navigator.vibrate(ms)}catch(e){}}else iosTick()}
+function haptPattern(arr){if(!hOn())return;if(canVib){try{navigator.vibrate(arr)}catch(e){}}else{let t=0;arr.forEach((d,i)=>{if(i%2===0)setTimeout(iosTick,t);t+=d})}}
+// Semantic haptics: each picks native or web, and Subtle vs Strong.
+// selStart/selEnd bracket a drag (Android ignores selectionChanged outside a selection).
+// Subtle (default): date-picker feel. Ticks only under the finger, max one per 60 ms,
+// one selectionChanged on snap, no button haptics, one light bonus impact.
+// Strong: the original build-6 behaviour.
+let selOn=false,lastTick=0;
+function selChange(){if(!selOn){selOn=true;nh("selectionStart")}nh("selectionChanged")}
+const H={
+  selStart(){if(NH&&hOn()&&!selOn){selOn=true;nh("selectionStart")}},
+  selEnd(){if(NH&&selOn){selOn=false;nh("selectionEnd")}},
+  // drag-start tick: Strong only
+  grab(){if(strong())NH?selChange():hapt(4)},
+  // detent tick; live = finger on the glass (false during flick/snap animation)
+  tick(live){if(!hOn())return;if(strong()){NH?selChange():hapt(7);return}
+    if(!live)return;const now=performance.now();if(now-lastTick<60)return;lastTick=now;NH?selChange():hapt(5)},
+  // tile seats into place after the snap animation
+  snap(){if(!hOn())return;if(strong()){NH?nh("impact",{style:"LIGHT"}):hapt(16);return}
+    if(NH){selChange();H.selEnd()}else hapt(5)},
+  // buttons, undo, hint: Strong only
+  button(ms){if(strong())NH?nh("impact",{style:"LIGHT"}):hapt(ms)},
+  medium(ms,pat){if(strong())NH?nh("impact",{style:"MEDIUM"}):pat?haptPattern(pat):hapt(ms)},
+  warn(ms){if(strong())NH?nh("notification",{type:"WARNING"}):hapt(ms)},
+  success(pat){if(!hOn())return;NH?nh("notification",{type:"SUCCESS"}):haptPattern(strong()?pat:[20,80,20])},
+  bonus(pat){if(!hOn())return;if(NH){nh("impact",{style:"LIGHT"});if(strong())setTimeout(()=>strong()&&nh("impact",{style:"LIGHT"}),70)}else strong()?haptPattern(pat):hapt(8)}
+};
 
 /* ---------- sound ---------- */
 function audioInit(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
 function tone(f,d,type,v){if(!AC||!save.snd)return;try{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 let nb=null;
 function click(v){if(!AC||!save.snd)return;try{if(!nb){nb=AC.createBuffer(1,AC.sampleRate*.02,AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,4)}const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=nb;f.type="bandpass";f.frequency.value=3200;f.Q.value=1.2;g.gain.value=v;s.connect(f).connect(g).connect(AC.destination);s.start()}catch(e){}}
-const detent=()=>{click(.5);hapt(7)};
-const seat=()=>{click(.9);tone(150,.08,"triangle",.12);hapt(16)};
+const detent=live=>{click(.5);H.tick(live)};
+const seat=()=>{click(.9);tone(150,.08,"triangle",.12);H.snap()};
 const chime=()=>[660,880,1320,1760].forEach((f,i)=>setTimeout(()=>tone(f,.5,"sine",.09),i*110));
 
 /* ---------- difficulty curve ---------- */
 // Levels 1-10: 4x4 warm-up. 11+: 5x5. Cross locks from level 16, every 4th level.
+// Grid size = target length. 1-10: 4x4. 11-39: 5x5. 40-69: one in five 6x6, one in five 4x4, rest 5x5.
+// 70+: one in five 7x7, one in five 6x6, one in five 4x4, rest 5x5. (Max 7: tiles stay >=44 px at 360 px.)
+function sizeFor(l){if(l<=10)return 4;if(l<40)return 5;const k=l%5;if(l>=70&&k===0)return 7;if(k===0||(l>=70&&k===2))return 6;if(k===3)return 4;return 5}
 function spec(level){
   if(level<=10)return{n:4,m:level<=3?2:level<=7?3:4,cross:false};
   const m=level<=15?3:level<=22?4:level<=30?5:Math.min(10,5+Math.floor((level-30)/10)+1);
-  return{n:5,m,cross:level>=16&&level%4===0};
+  let n=sizeFor(level);if(!LISTS[n].length)n=5;
+  return{n,m,cross:n===5&&level>=16&&level%4===0};
 }
 
 /* ---------- puzzle ---------- */
@@ -125,10 +218,10 @@ function shift(g,t,i,k){const n=g.length;k=((k%n)+n)%n;if(!k)return g;const o=g.
 const key=g=>g.map(r=>r.join("")).join("");
 function wonG(g,a,b){const m=Math.floor(g.length/2);return g[m].join("")===a&&(!b||g.map(r=>r[m]).join("")===b)}
 
-function make(level){
-  const sp=spec(level),n=sp.n,mid=Math.floor(n/2),list=n===4?W4:W5;
-  const R=rng(level*7919+13),pick=a=>a[Math.floor(R()*a.length)];
-  const a=pick(list);let b=null;
+function make(level,seed,sp0,o){
+  const sp=sp0||spec(level),n=sp.n,mid=Math.floor(n/2),list=(o&&o.list)||LISTS[n];
+  const R=rng(seed===undefined?level*7919+13:seed),pick=a=>a[Math.floor(R()*a.length)];
+  let a=pick(list);if(o&&o.word)a=o.word;let b=null;
   if(sp.cross){const c=list.filter(w=>w!==a&&w[mid]===a[mid]);if(c.length)b=pick(c)}
   const g=Array.from({length:n},()=>Array.from({length:n},()=>pick(LET)));
   g[mid]=a.split("");
@@ -136,15 +229,63 @@ function make(level){
   const m=sp.m+(b?1:0);
   let states,moves;
   do{states=[g];moves=[];let s=g,last="";for(let x=0;x<m;x++){let t,i;do{t=R()<.5?"r":"c";i=Math.floor(R()*n)}while(t+i===last);last=t+i;const k=1+Math.floor(R()*(n-1));moves.push([t,i,k]);s=shift(s,t,i,k);states.push(s)}}while(wonG(states[m],a,b));
-  return{level,n,a,b,grid:states[m],par:m,moves:0,hist:[],done:false,path:states.map(key),pmoves:moves,hint:null};
+  return{level,n,a,b,grid:states[m],solved:g,par:m,moves:0,hist:[],log:[],done:false,path:states.map(key),pmoves:moves,hint:null};
 }
 
-function load(l){
-  S=make(l);N=S.n;MID=Math.floor(N/2);Z=100/N;
+function setup(){
+  N=S.n;MID=Math.floor(N/2);Z=100/N;
   board.style.setProperty("--z",Z+"%");
-  board.style.setProperty("--fs",N===4?"clamp(28px,11vw,48px)":"clamp(22px,8vw,36px)");
-  save.fd=save.fd||{};S.found=save.fd[l]=save.fd[l]||[];
-  $("win").classList.remove("show");$("case").classList.remove("open");render();slots();
+  board.style.setProperty("--fs",{4:"clamp(28px,11vw,48px)",5:"clamp(22px,8vw,36px)",6:"clamp(19px,6.6vw,30px)",7:"clamp(17px,5.7vw,26px)"}[N]);
+  $("case").classList.toggle("big",N>=6);$("t1").classList.toggle("sm",N>=6);$("t2").classList.toggle("sm",N>=6);
+  stopTimer();S.t0=performance.now();$("chalbtn").hidden=true;$("ghost").hidden=true;$("win").classList.remove("show");$("case").classList.remove("open");$("share").hidden=true;$("retry").hidden=true;$("stars").hidden=false;$("wtitle").textContent="Unlocked";$("next").textContent="Next lock";render();slots();
+}
+function load(l){
+  S=make(l);save.fd=save.fd||{};S.found=save.fd[l]=save.fd[l]||[];setup();
+}
+
+/* ---------- daily lock: same puzzle for everyone, keyed by the date in Kampala ---------- */
+// Africa/Kampala is UTC+3 all year (no DST), so a fixed offset is exact and needs no Intl tz data.
+const DSPEC={n:5,m:5,cross:false},DAY0=Date.UTC(2026,0,1);
+// Before DCUT the daily uses the legacy list exactly as builds 1-11 did (same puzzle on old and new APKs,
+// and locks already solved stay valid). From DCUT on it walks a fixed shuffle of the big 5-letter list,
+// one word per day, so no target repeats for years. Changing W5 reshuffles future dailies: bump DCUT then.
+const DCUT="2026-12-21",DORD={};
+function shuffled(list,tag){if(!DORD[tag]){const r=rng(hstr(tag)),a=list.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}DORD[tag]=a}return DORD[tag]}
+const mod=(k,n)=>((k%n)+n)%n;
+// From DCUT on, Sundays (Kampala date) are a 7x7 lock with one 7-letter word per week.
+const dSunday=d=>d>=DCUT&&W7.length>0&&new Date(Date.parse(d)).getUTCDay()===0;
+const dspec=d=>dSunday(d)?{n:7,m:5,cross:false}:DSPEC;
+function dailyWord(d){
+  const k=dayNo(d)-dayNo(DCUT);
+  if(dSunday(d)){const o=shuffled(W7,"wordlock-daily-order-7");return o[mod(Math.floor(k/7),o.length)]}
+  const o=shuffled(W5,"wordlock-daily-order");return o[mod(k,o.length)];
+}
+const today=()=>new Date(Date.now()+3*36e5).toISOString().slice(0,10);
+const dayNo=d=>Math.round((Date.parse(d)-DAY0)/864e5)+1;
+const prevDay=d=>new Date(Date.parse(d)-864e5).toISOString().slice(0,10);
+function hstr(s){let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h|0}
+function loadDaily(){
+  const d=today();
+  S=make(save.level,hstr("wordlock-daily:"+d),dspec(d),d<DCUT||!WL?{list:W5_OLD}:{word:dailyWord(d)});S.daily=d;S.dno=dayNo(d);
+  save.dl=save.dl||{};const rec=save.dl[d]=save.dl[d]||{f:[],h:0};S.found=rec.f;
+  setup();
+  if(rec.m!==undefined){S.grid=S.solved;S.done=true;S.moves=rec.m;render();slots();$("case").classList.add("open");winUI(rec.s,`${rec.m} moves, par ${rec.p} · solved today`)}
+}
+// Spoiler-free card: result + a plain grid (gold lock row, dark rows). No move
+// directions and no touched rows/columns, so it gives friends nothing to copy.
+function dailyCard(rec){
+  const n=S.n,mid=n>>1;
+  const grid=Array.from({length:n},(_,r)=>(r===mid?"🟨":"⬛").repeat(n)).join("\n");
+  const streak=save.ds&&save.ds.d===S.daily&&save.ds.n>1?` · 🔥${save.ds.n}`:"";
+  return `Wordlock Daily #${S.dno} 🔓\n${"⭐".repeat(rec.s||1)} ${rec.m}/${rec.p} moves${rec.h?` · 💡${rec.h}`:""}${streak}\n${grid}`;
+}
+async function shareDaily(){
+  const rec=S&&S.daily&&save.dl[S.daily];if(!rec||rec.m===undefined)return;
+  const txt=rec.card=dailyCard(rec);persist();let ok=false;
+  try{await navigator.clipboard.writeText(txt);ok=true}catch(e){try{const ta=document.createElement("textarea");ta.value=txt;ta.style.cssText="position:fixed;opacity:0";document.body.appendChild(ta);ta.select();ok=document.execCommand("copy");ta.remove()}catch(e2){}}
+  toast(ok?"Result copied":"Could not copy");
+  const SH=CAP&&typeof CAP.isNativePlatform==="function"&&CAP.isNativePlatform()&&CAP.Plugins&&CAP.Plugins.Share;
+  try{if(SH)await SH.share({title:"Wordlock Daily",text:txt,dialogTitle:"Share your lock"});else if(navigator.share)await navigator.share({text:txt})}catch(e){/* cancelled */}
 }
 
 function render(drag){
@@ -156,7 +297,7 @@ function render(drag){
     const ch=g[r][c];
     const inLine=drag&&((drag.t==="r"&&drag.i===r)||(drag.t==="c"&&drag.i===c));
     const hinted=!drag&&h0&&((h0.t==="r"&&h0.i===r)||(h0.t==="c"&&h0.i===c));
-    const on=!inLine&&((r===MID&&S.a[c]===ch)||(S.b&&c===MID&&S.b[r]===ch));
+    const on=!inLine&&(S.clue?(S.done||S.rev.has(c))&&r===MID&&S.a[c]===ch:((r===MID&&S.a[c]===ch)||(S.b&&c===MID&&S.b[r]===ch)));
     const cls="t"+(on?" on":"")+(inLine?" mv":"")+(hinted?" hint":"");
     if(inLine){for(const k of[-1,0,1]){const x=drag.t==="r"?c*Z+p+k*100:c*Z,y=drag.t==="c"?r*Z+p+k*100:r*Z;h+=`<div class="${cls}" style="left:${x}%;top:${y}%"><i>${ch}</i></div>`}}
     else h+=`<div class="${cls}" style="left:${c*Z}%;top:${r*Z}%"><i>${ch}</i></div>`;
@@ -171,18 +312,29 @@ function render(drag){
 
 function slots(){
   const row=S.grid[MID].join(""),col=S.grid.map(r=>r[MID]).join("");
+  if(S.clue){
+    $("t1").innerHTML=S.a.split("").map((ch,i)=>{const show=S.done||S.rev.has(i);return `<div class="slot${show&&row[i]===ch?" ok":""}">${show?ch:""}</div>`}).join("");
+    $("t2").innerHTML="";$("hint").textContent=`“${CLUES[S.a]}”`;
+  }else{
   $("t1").innerHTML=S.a.split("").map((ch,i)=>`<div class="slot${row[i]===ch?" ok":""}">${ch}</div>`).join("");
   $("t2").innerHTML=S.b?S.b.split("").map((ch,i)=>`<div class="slot${col[i]===ch?" ok":""}">${ch}</div>`).join(""):"";
   $("hint").textContent=S.b?"Cross lock: top word across the gold row, bottom word down the gold column":"Roll this word into the gold window";
-  $("lv").textContent=S.level;$("coins").textContent=save.coins;$("mv").textContent=S.moves;$("par").textContent=S.par;
-  $("hint-btn").textContent=`Hint · ${HINT_COST}`;
+  }
+  $("hint").classList.toggle("clue",!!S.clue);
+  if(!slots.how)slots.how=$("how").textContent;
+  $("how").textContent=S.clue?`Clue mode: work out the hidden word from the clue and roll it into the gold window before the timer runs out. Seconds left are your score, plus 5 for each bonus word. A hint shows one letter for ${CLUE_HINT} coins. Five words per session.`:slots.how;
+  $("mvbox").hidden=!!S.clue;$("cbox").hidden=!S.clue;$("reset").hidden=!!S.clue;
+  $("clue").textContent=S.clue?`Level ${save.level}`:"Clue mode";
+  $("lvl").textContent=S.clue?"Clue":S.daily?"Daily":"Level";$("lv").textContent=S.clue?`${CS.round}/5`:S.daily?"#"+S.dno:S.level;
+  const dd=save.dl&&save.dl[today()];$("daily").textContent=S.daily?`Level ${save.level}`:dd&&dd.m!==undefined?"Daily ✓":"Daily lock";$("coins").textContent=save.coins;$("mv").textContent=S.moves;$("par").textContent=S.par;
+  $("hint-btn").textContent=`Hint · ${S.clue?CLUE_HINT:HINT_COST}`;if(S.clue)clueUI();
 }
 
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),1700)}
 
 function bonus(){
   const lines=[];for(let r=0;r<N;r++)lines.push(S.grid[r].join(""));for(let c=0;c<N;c++)lines.push(S.grid.map(x=>x[c]).join(""));
-  for(const w of lines)if(SET.has(w)&&w!==S.a&&w!==S.b&&!S.found.includes(w)){S.found.push(w);save.coins+=5;persist();toast("Bonus word "+w+" +5");tone(1046,.3,"sine",.08);haptPattern([10,60,10])}
+  for(const w of lines)if(SET.has(w)&&w!==S.a&&w!==S.b&&!S.found.includes(w)){S.found.push(w);save.coins+=5;if(S.clue)S.cbon++;persist();toast("Bonus word "+w+" +5");tone(1046,.3,"sine",.08);H.bonus([10,60,10])}
 }
 
 /* ---------- hints ---------- */
@@ -196,7 +348,7 @@ function quickSolve(g,depth){
 }
 function pathMove(g){const j=S.path.indexOf(key(g));if(j>0){const [t,i,k]=S.pmoves[j-1];return[t,i,-k]}return null}
 function findHint(){
-  let mv=quickSolve(S.grid,3);
+  let mv=quickSolve(S.grid,N>=6?2:3);
   if(mv)return{mv};
   mv=pathMove(S.grid);
   if(mv)return{mv};
@@ -206,14 +358,20 @@ function findHint(){
 }
 function useHint(){
   if(S.done||A||P)return;
+  if(S.clue){
+    const hid=[...Array(N).keys()].filter(i=>!S.rev.has(i));if(!hid.length){toast("All letters are showing");return}
+    if(save.coins<CLUE_HINT){toast(`Need ${CLUE_HINT} coins for a letter`);H.warn(30);return}
+    audioInit();save.coins-=CLUE_HINT;persist();S.rev.add(hid[Math.floor(Math.random()*hid.length)]);
+    tone(880,.2,"sine",.08);H.medium(0,[12,50,12]);render();slots();return;
+  }
   if(S.hint){toast("Follow the green line first");return}
-  if(save.coins<HINT_COST){toast(`Need ${HINT_COST} coins. Earn them with stars and bonus words`);hapt(30);return}
+  if(save.coins<HINT_COST){toast(`Need ${HINT_COST} coins. Earn them with stars and bonus words`);H.warn(30);return}
   audioInit();
   const h=findHint();
-  save.coins-=HINT_COST;persist();
-  if(h.rewind!==undefined&&S.hist[h.rewind]){S.grid=S.hist[h.rewind];S.hist=S.hist.slice(0,h.rewind);toast("Rewound to your last good position")}
+  save.coins-=HINT_COST;if(S.daily)save.dl[S.daily].h++;persist();
+  if(h.rewind!==undefined&&S.hist[h.rewind]){S.grid=S.hist[h.rewind];S.hist=S.hist.slice(0,h.rewind);S.log=S.log.slice(0,h.rewind);toast("Rewound to your last good position")}
   const [t,i,k]=h.mv;S.hint={t,i,k:norm(k)};
-  tone(880,.2,"sine",.08);haptPattern([12,50,12]);
+  tone(880,.2,"sine",.08);H.medium(0,[12,50,12]);
   render();slots();
 }
 
@@ -232,19 +390,48 @@ function stepFx(){
   if(parts.length)requestAnimationFrame(stepFx);else{fxOn=false;cx.clearRect(0,0,r.width,r.height)}
 }
 
+function winUI(st,msg){
+  $("stars").innerHTML=[1,2,3].map(i=>`<span class="${i<=st?"":"off"}">★</span>`).join("");
+  $("wmsg").textContent=msg;$("coins").textContent=save.coins;
+  $("share").hidden=!S.daily;$("next").textContent=S.daily?`Level ${save.level}`:"Next lock";
+  $("win").classList.add("show");
+}
 function win(){
   S.done=true;S.hint=null;
-  const st=S.moves<=S.par?3:S.moves<=S.par+3?2:1,prev=save.stars[S.level]||0,gain=Math.max(0,st-prev)*10;
+  if(S.clue){
+    stopTimer();S.won=true;CS.times[CS.round-1]=S.tTotal-S.tLeft;const pts=Math.ceil(S.tLeft)+5*S.cbon;CS.total+=pts;ghostUI();render();slots();
+    $("case").classList.add("open");tone(90,.18,"square",.1);H.success([30,70,30,70,80]);
+    setTimeout(()=>{clueEnd(`${S.a} · +${pts} points`+(S.cbon?` (incl. ${S.cbon} bonus word${S.cbon>1?"s":""})`:""));chime();burst()},380);
+    return;
+  }
+  const st=S.moves<=S.par?3:S.moves<=S.par+3?2:1;
+  if(S.daily){
+    const d=S.daily,rec=save.dl[d];
+    if(!save.ds||save.ds.d!==d)save.ds={d,n:save.ds&&save.ds.d===prevDay(d)?save.ds.n+1:1};
+    Object.assign(rec,{m:S.moves,p:S.par,s:st});rec.card=dailyCard(rec);save.coins+=20;
+    const ks=Object.keys(save.dl).sort();ks.slice(0,Math.max(0,ks.length-30)).forEach(k=>delete save.dl[k]);
+    persist();
+    $("case").classList.add("open");tone(90,.18,"square",.1);H.success([30,70,30,70,80]);
+    setTimeout(()=>{winUI(st,`${S.moves} moves, par ${S.par} · +20 coins`+(save.ds.n>1?` · ${save.ds.n} day streak`:""));chime();burst()},380);
+    return;
+  }
+  S.solveT=(performance.now()-S.t0)/1000;
+  if(S.ch){
+    const c=S.ch,nm=c.nm||"Your friend",me=S.solveT,them=c.t[0],iWin=them==null||me<them-.05||(Math.abs(me-them)<=.05&&S.moves<c.tot),draw=them!=null&&Math.abs(me-them)<=.05&&S.moves===c.tot;
+    ghostUI();$("case").classList.add("open");tone(90,.18,"square",.1);H.success([30,70,30,70,80]);
+    setTimeout(()=>{winUI(st,`You ${fmtT(me)} · ${S.moves} moves\n${nm} ${them==null?"no time":fmtT(them)} · ${c.tot} moves`);$("wtitle").textContent=draw?"It's a draw":iWin?"You win!":`${nm} wins`;
+      $("chalbtn").textContent="Send it back";$("chalbtn").hidden=false;$("next").textContent=`Level ${save.level}`;chime();burst()},380);
+    return;
+  }
+  const prev=save.stars[S.level]||0,gain=Math.max(0,st-prev)*10;
   save.stars[S.level]=Math.max(prev,st);save.coins+=gain;if(save.level<=S.level)save.level=S.level+1;persist();
-  $("stars").innerHTML=[1,2,3].map(i=>`<span class="${i<=st?"":"off"}">★</span>`).join("");
-  $("wmsg").textContent=`${S.moves} moves, par ${S.par}`+(gain?` · +${gain} coins`:"");
   $("coins").textContent=save.coins;
-  $("case").classList.add("open");tone(90,.18,"square",.1);haptPattern([30,70,30,70,80]);
-  setTimeout(()=>{$("win").classList.add("show");chime();burst()},380);
+  $("case").classList.add("open");tone(90,.18,"square",.1);H.success([30,70,30,70,80]);
+  setTimeout(()=>{winUI(st,`${S.moves} moves, par ${S.par}`+(gain?` · +${gain} coins`:""));$("chalbtn").textContent="Challenge a friend";$("chalbtn").hidden=false;chime();burst()},380);
 }
 
 function commit(t,i,k){
-  if(((k%N)+N)%N){S.hist.push(S.grid);S.grid=shift(S.grid,t,i,k);S.moves++;S.hint=null;seat();render();slots();bonus();if(wonG(S.grid,S.a,S.b))win()}
+  if(((k%N)+N)%N){S.hist.push(S.grid);S.log.push([t,i,norm(k)]);S.grid=shift(S.grid,t,i,k);S.moves++;S.hint=null;seat();render();slots();bonus();if(wonG(S.grid,S.a,S.b))win()}
   else render();
 }
 
@@ -258,41 +445,205 @@ board.addEventListener("pointerdown",e=>{
 board.addEventListener("pointermove",e=>{
   if(!P)return;
   const dx=e.clientX-P.x,dy=e.clientY-P.y;
-  if(!P.t){if(Math.hypot(dx,dy)<7)return;P.t=Math.abs(dx)>Math.abs(dy)?"r":"c";P.i=P.t==="r"?P.r:P.c;hapt(4)}
+  if(!P.t){if(Math.hypot(dx,dy)<7)return;P.t=Math.abs(dx)>Math.abs(dy)?"r":"c";P.i=P.t==="r"?P.r:P.c;H.selStart();H.grab()}
   P.p=(P.t==="r"?dx:dy)/P.w*100;
-  const now=performance.now(),dt=Math.max(1,now-P.lt);P.v=P.v*.6+((P.p-P.lp)/dt)*.4;P.lt=now;P.lp=P.p;
-  const cell=Math.round(P.p/Z);if(cell!==P.cell){P.cell=cell;detent()}
+  // P.mt = last time the finger really moved (>= 1 px); sub-pixel jitter does not count
+  const now=performance.now(),dt=Math.max(1,now-P.lt);if(P.mt===undefined||Math.abs(P.p-P.lp)*P.w/100>=1)P.mt=now;P.v=P.v*.6+((P.p-P.lp)/dt)*.4;P.lt=now;P.lp=P.p;
+  const cell=Math.round(P.p/Z);if(cell!==P.cell){P.cell=cell;detent(true)}
   render({t:P.t,i:P.i,p:P.p});
 });
 const end=()=>{
-  if(!P)return;const q=P;P=null;if(!q.t){render();return}
-  const fling=Math.max(-3*Z,Math.min(3*Z,q.v*110));
+  if(!P)return;const q=P;P=null;if(!q.t){H.selEnd();render();return}
+  // held still for 80 ms before release: no fling, snap to the nearest cell
+  const held=performance.now()-(q.mt===undefined?q.lt:q.mt)>80;
+  const fling=held?0:Math.max(-3*Z,Math.min(3*Z,q.v*110));
   const k=Math.round((q.p+fling)/Z),from=q.p,to=k*Z,dur=Math.min(420,160+Math.abs(to-from)*4),t0=performance.now();
   let cell=q.cell;
   A=true;
   const ease=x=>{const c=1.4;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
   (function step(now){
     const x=Math.min(1,(now-t0)/dur),p=from+(to-from)*ease(x);
-    const c=Math.round(p/Z);if(c!==cell){cell=c;detent()}
+    const c=Math.round(p/Z);if(c!==cell){cell=c;detent(false)}
     render({t:q.t,i:q.i,p});
-    if(x<1)requestAnimationFrame(step);else{A=null;commit(q.t,q.i,k)}
+    if(x<1)requestAnimationFrame(step);else{A=null;commit(q.t,q.i,k);H.selEnd()}
   })(t0);
 };
 board.addEventListener("pointerup",end);board.addEventListener("pointercancel",end);
 
 $("hint-btn").addEventListener("click",useHint);
-$("undo").addEventListener("click",()=>{if(S.done||A||!S.hist.length)return;S.grid=S.hist.pop();S.moves=Math.max(0,S.moves-1);S.hint=null;click(.6);hapt(10);render();slots()});
-$("reset").addEventListener("click",()=>{hapt(12);load(S.level)});
-$("next").addEventListener("click",()=>{hapt(12);load(S.level+1)});
-function optUI(){$("snd").textContent=save.snd?"Sound on":"Sound off";$("snd").setAttribute("aria-pressed",save.snd);$("hap").textContent=save.hap?"Haptics on":"Haptics off";$("hap").setAttribute("aria-pressed",save.hap)}
+$("undo").addEventListener("click",()=>{if(S.done||A||!S.hist.length)return;S.grid=S.hist.pop();S.log.pop();S.moves=Math.max(0,S.moves-1);S.hint=null;click(.6);H.medium(10);render();slots()});
+$("reset").addEventListener("click",()=>{if(A||P)return;H.button(12);S.daily?loadDaily():load(S.level)});
+$("next").addEventListener("click",()=>{H.button(12);if(S.clue){if(CS.final){startClues();return}if(CS.round<5)nextClue(false);else clueFinal();return}S.daily||S.ch?load(save.level):load(S.level+1)});
+$("share").addEventListener("click",()=>{H.button(12);shareDaily()});
+$("daily").addEventListener("click",()=>{if(A||P)return;H.button(12);S.daily?load(save.level):loadDaily()});
+/* ---------- clue mode: hidden word, clue + timer, 5 rounds ---------- */
+let CS=null,CT=null,lastT=0;
+const CLEN=[[4,5],[5],[5,6],[6],[6,7]];
+function startClues(seed,ch){
+  const all=Object.keys(CLUES);if(!all.length){toast("Clue mode is not available");return}
+  seed=(seed===undefined?(Math.random()*4294967295):seed)>>>0;
+  CS={round:0,total:0,used:[],seed,rng:rng(seed),times:[],ch:ch||null};nextClue(false);
+}
+function nextClue(retry){
+  if(!retry){
+    // seeded: the same session seed always gives the same words and scrambles (friend challenges replay it)
+    CS.round++;CS.retry=false;CS.times[CS.round-1]=null;const lens=CLEN[CS.round-1].filter(n=>LISTS[n].length);
+    const len=lens[Math.floor(CS.rng()*lens.length)]||5,r2=CS.rng();
+    const pool=Object.keys(CLUES).filter(w=>w.length===len&&!CS.used.includes(w));
+    CS.word=pool[Math.floor(r2*pool.length)];CS.used.push(CS.word);
+  }else CS.retry=true;
+  const n=CS.word.length;
+  S=make(save.level,hstr(`clue:${CS.seed}:${CS.round}${retry?"r":""}`),{n,m:n<=5?3:4,cross:false},{word:CS.word});
+  S.clue=true;S.found=[];S.rev=new Set();S.cbon=0;S.tTotal=S.tLeft=n<=5?60:90;
+  setup();if(CS.ch)ghostShow();lastT=performance.now();CT=setInterval(tickTimer,200);
+}
+function stopTimer(){if(CT){clearInterval(CT);CT=null}}
+function tickTimer(){
+  if(!S||!S.clue||S.done){stopTimer();return}
+  const now=performance.now(),paused=document.hidden||!$("map").hidden||!$("about").hidden||!$("chal").hidden;
+  if(!paused)S.tLeft=Math.max(0,S.tLeft-(now-lastT)/1000);lastT=now;clueUI();
+  if(S.tLeft<=0&&!A&&!P)timeUp();
+}
+document.addEventListener("visibilitychange",()=>{lastT=performance.now()});
+function clueUI(){$("ctime").textContent=Math.ceil(S.tLeft);$("cscore").textContent=CS.total;$("cbox").classList.toggle("low",S.tLeft<=10)}
+function timeUp(){
+  S.done=true;S.won=false;S.hint=null;stopTimer();render();slots();
+  tone(110,.35,"sawtooth",.08);H.warn(40);
+  clueEnd(`The word was ${S.a}`,"Time's up");
+}
+function clueEnd(msg,title){
+  $("wtitle").textContent=title||"Unlocked";$("stars").hidden=true;$("wmsg").textContent=msg;$("coins").textContent=save.coins;
+  $("share").hidden=true;$("retry").hidden=S.won||CS.retry;
+  $("next").textContent=!S.won&&!CS.retry?"Skip":CS.round<5?"Next word":"Final score";
+  $("win").classList.add("show");
+}
+function clueFinal(){
+  const best=save.cb||0;save.cb=Math.max(best,CS.total);persist();CS.final=true;
+  $("wtitle").textContent="Session over";$("stars").hidden=true;$("retry").hidden=true;
+  $("wmsg").textContent=`Total ${CS.total} points`+(CS.total>best?" · new best!":` · best ${save.cb}`);
+  if(CS.ch){const c=CS.ch,nm=c.nm||"Your friend";$("wtitle").textContent=CS.total>c.tot?"You win!":CS.total<c.tot?`${nm} wins`:"It's a draw";$("wmsg").textContent=`You ${CS.total} points\n${nm} ${c.tot} points`}
+  $("chalbtn").textContent=CS.ch?"Send it back":"Challenge a friend";$("chalbtn").hidden=false;
+  $("next").textContent="Play again";$("cscore").textContent=CS.total;$("ghost").hidden=true;
+}
+$("retry").addEventListener("click",()=>{H.button(12);nextClue(true)});
+$("clue").addEventListener("click",()=>{if(A||P)return;H.button(12);S.clue?load(save.level):startClues()});
+$("about-btn").addEventListener("click",()=>{H.button(12);$("about").hidden=false;document.body.style.overflow="hidden"});
+$("aclose").addEventListener("click",()=>{H.button(12);$("about").hidden=true;document.body.style.overflow=""});
+
+/* ---------- friend challenge: everything in the URL hash, no server ---------- */
+// Code = base64url of: [v=1][mode 0 level|1 clue][uint32 level or clue seed][n][n x uint16 deciseconds, 65535 = no solve]
+//        [uint16 moves (level) or points (clue)][name length][name, UTF-8, max 16 chars]. No other personal data.
+const WEB_URL="https://olimiarc.github.io/iruga/wordlock/";
+const fmtT=t=>t<60?`${t.toFixed(1)}s`:`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,"0")}`;
+const cleanName=n=>(n||"").replace(/[^\p{L}\p{M} '\-]/gu,"").replace(/\s+/g," ").trim().slice(0,16);
+function encCh(c){
+  const nm=Array.from(new TextEncoder().encode(cleanName(c.nm))).slice(0,48);
+  const a=[1,c.m,(c.s>>>24)&255,(c.s>>>16)&255,(c.s>>>8)&255,c.s&255,c.t.length];
+  for(const t of c.t){const v=t==null?65535:Math.min(65534,Math.round(t*10));a.push(v>>8,v&255)}
+  const tot=Math.max(0,Math.min(65535,c.tot|0));a.push(tot>>8,tot&255,nm.length,...nm);
+  return btoa(String.fromCharCode(...a)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function decCh(code){
+  try{
+    const b=Uint8Array.from(atob(code.replace(/-/g,"+").replace(/_/g,"/")),ch=>ch.charCodeAt(0));
+    if(b.length<12||b[0]!==1||b[1]>1)return null;
+    const m=b[1],s=((b[2]<<24)|(b[3]<<16)|(b[4]<<8)|b[5])>>>0,n=b[6];
+    if(m===0?(n!==1||s<1||s>9999):(n!==5))return null;
+    let i=7;const t=[];for(let k=0;k<n;k++){const v=(b[i]<<8)|b[i+1];i+=2;t.push(v===65535?null:v/10)}
+    const tot=(b[i]<<8)|b[i+1];i+=2;const L=b[i++];if(i+L>b.length)return null;
+    return{m,s,t,tot,nm:cleanName(new TextDecoder().decode(b.slice(i,i+L)))};
+  }catch(e){return null}
+}
+let chMode=null,chIn=null;
+function chModal(mode,c){
+  chMode=mode;chIn=c||null;const nm=c&&(c.nm||"A friend");
+  if(mode==="in"){
+    $("chtitle").textContent="Challenge!";$("nmrow").hidden=true;$("chgo").textContent="Play";
+    $("chtext").textContent=c.m===0?`${nm} unlocked level ${c.s} in ${c.t[0]==null?"?":fmtT(c.t[0])} with ${c.tot} moves.\nSame puzzle, same start. Can you beat that?`
+      :`${nm} scored ${c.tot} points in Clue mode.\nYou get the same 5 words. Can you beat that?`;
+  }else{
+    $("chtitle").textContent=mode==="back"?"Send it back":"Challenge a friend";$("nmrow").hidden=false;$("nm").value=save.nm||"";$("chgo").textContent="Share challenge";
+    $("chtext").textContent=S.clue?`Your score: ${CS.total} points over 5 words.`:`Level ${S.level}: ${fmtT(S.solveT)}, ${S.moves} moves.`;
+  }
+  $("chal").hidden=false;document.body.style.overflow="hidden";
+}
+function chClose(){$("chal").hidden=true;document.body.style.overflow=""}
+async function chShare(){
+  const nm=cleanName($("nm").value);if(nm!==(save.nm||"")){save.nm=nm;persist()}
+  const c=S.clue?{m:1,s:CS.seed,t:CS.times.slice(0,5).concat(Array(5).fill(null)).slice(0,5),tot:CS.total,nm}:{m:0,s:S.level,t:[S.solveT],tot:S.moves,nm};
+  const url=WEB_URL+"#c="+encCh(c);
+  const line=(chMode==="back"?"Your turn again! ":"")+(S.clue?`I scored ${CS.total} in Wordlock Clue mode. Beat me:`:`I unlocked Wordlock level ${S.level} in ${fmtT(S.solveT)} (${S.moves} moves). Beat me:`);
+  let copied=false;try{await navigator.clipboard.writeText(line+" "+url);copied=true}catch(e){}
+  chClose();
+  const SH=CAP&&typeof CAP.isNativePlatform==="function"&&CAP.isNativePlatform()&&CAP.Plugins&&CAP.Plugins.Share;
+  try{if(SH){await SH.share({title:"Wordlock challenge",text:line,url,dialogTitle:"Send your challenge"});return}if(navigator.share){await navigator.share({text:line,url});return}}catch(e){return}
+  toast(copied?"Challenge link copied":"Could not copy the link");
+}
+function chPlay(c){
+  chClose();
+  if(c.m===0){load(c.s);S.ch=c;ghostShow()}
+  else startClues(c.s,c);
+}
+function ghostShow(){$("ghost").hidden=false;ghostUI()}
+function ghostCh(){return S&&(S.ch||(S.clue&&CS&&CS.ch))}
+function ghostUI(){
+  const c=ghostCh();if(!c||$("ghost").hidden)return;
+  const T=c.m===0?c.t[0]:c.t[CS.round-1],nm=c.nm||"Friend";
+  const el=S.clue?S.tTotal-S.tLeft:S.done&&S.solveT!=null?S.solveT:(performance.now()-S.t0)/1000;
+  const reached=T!=null&&el>=T;
+  $("gname").textContent=nm;$("gfill").style.width=(T==null?0:Math.min(100,el/T*100))+"%";
+  $("gtime").textContent=T==null?"no solve":reached?`solved ${fmtT(T)}`:fmtT(T);$("ghost").classList.toggle("done",reached);
+}
+setInterval(()=>{if(ghostCh()&&!S.done)ghostUI()},200);
+function readChallenge(url){
+  const m=/[#&]c=([A-Za-z0-9_-]{12,120})/.exec(url||"");if(!m)return false;
+  const c=decCh(m[1]);if(!c){toast("That challenge link is broken");return false}
+  if(c.m===1&&!Object.keys(CLUES).length){toast("Clue mode is not available");return false}
+  chModal("in",c);return true;
+}
+$("chalbtn").addEventListener("click",()=>{H.button(12);chModal(ghostCh()?"back":"out")});
+$("chclose").addEventListener("click",()=>{H.button(12);chClose()});
+$("chgo").addEventListener("click",()=>{H.button(12);if(chMode==="in")chPlay(chIn);else chShare()});
+window.addEventListener("hashchange",()=>{if(readChallenge(location.hash))history.replaceState(null,"",location.pathname+location.search)});
+
+/* ---------- level map ---------- */
+function openMap(){
+  if(A||P)return;
+  const top=save.level||1,count=Math.max(40,Math.ceil((top+12)/4)*4);let h="",tot=0;
+  for(let l=1;l<=count;l++){
+    if(l===1)h+=`<div class="msec">4×4 warm-up</div>`;
+    if(l===11)h+=`<div class="msec">5×5 locks</div>`;
+    if(l===40)h+=`<div class="msec">Mixed sizes, up to 6×6</div>`;
+    if(l===70)h+=`<div class="msec">Mixed sizes, up to 7×7</div>`;
+    const sp=spec(l),st=save.stars[l]||0,lock=l>top,cross=sp.cross;tot+=st;
+    const stars=lock?"🔒":[1,2,3].map(i=>i<=st?"★":"<i>★</i>").join("");
+    h+=`<button class="lv${lock?" lock":""}${l===top?" cur":""}" data-l="${l}" aria-label="Level ${l}${lock?", locked":`, ${st} of 3 stars`}${cross?", cross lock":""}">${l}<span class="st">${stars}</span>${cross?'<span class="x">✚</span>':""}${l>=40?`<span class="sz">${sp.n}×${sp.n}</span>`:""}</button>`;
+  }
+  $("mgrid").innerHTML=h;$("mtot").textContent=`${tot} / ${(top-1)*3||0}`;
+  $("map").hidden=false;document.body.style.overflow="hidden";
+  const cur=$("mgrid").querySelector(".cur");if(cur)cur.scrollIntoView({block:"center"});
+}
+function closeMap(){$("map").hidden=true;document.body.style.overflow=""}
+$("levels").addEventListener("click",()=>{H.button(12);openMap()});
+$("mclose").addEventListener("click",()=>{H.button(12);closeMap()});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("chal").hidden)chClose();if(!$("map").hidden)closeMap();if(!$("about").hidden){$("about").hidden=true;document.body.style.overflow=""}});
+$("mgrid").addEventListener("click",e=>{
+  const b=e.target.closest(".lv");if(!b)return;const l=+b.dataset.l;
+  if(l>(save.level||1)){H.warn(30);toast(`Solve level ${save.level} to unlock`);return}
+  H.button(12);closeMap();load(l);
+});
+function optUI(){$("snd").textContent=save.snd?"Sound on":"Sound off";$("snd").setAttribute("aria-pressed",save.snd);$("hap").textContent="Haptics: "+["Off","Subtle","Strong"][save.hm];$("hap").setAttribute("aria-pressed",save.hm>0)}
 $("snd").addEventListener("click",()=>{save.snd=!save.snd;persist();optUI();audioInit();click(.6)});
-$("hap").addEventListener("click",()=>{save.hap=!save.hap;persist();optUI();hapt(15)});
+$("hap").addEventListener("click",()=>{save.hm=(save.hm+1)%3;save.hap=save.hm>0;persist();optUI();H.snap();H.selEnd()});
 
 function start(d){
   optUI();load(save.level||1);
-  if(d&&d.level===S.level&&Array.isArray(d.grid)&&d.grid.length===N){S.grid=d.grid;S.moves=d.moves|0;render();slots()}
+  if(readChallenge(location.hash))history.replaceState(null,"",location.pathname+location.search);
+  const AP=CAP&&typeof CAP.isNativePlatform==="function"&&CAP.isNativePlatform()&&CAP.Plugins&&CAP.Plugins.App;
+  if(AP){try{const p=AP.getLaunchUrl&&AP.getLaunchUrl();if(p&&p.then)p.then(r=>r&&r.url&&readChallenge(r.url)).catch(()=>{});AP.addListener&&AP.addListener("appUrlOpen",e=>readChallenge(e&&e.url))}catch(e){}}
+  if(d&&!d.daily&&!d.clue&&d.level===S.level&&Array.isArray(d.grid)&&d.grid.length===N){S.grid=d.grid;S.moves=d.moves|0;render();slots()}
 }
-window.claude?.hot?.snapshot?.(()=>S?{level:S.level,grid:S.grid,moves:S.moves}:{});
+window.claude?.hot?.snapshot?.(()=>S?{level:S.level,daily:S.daily,clue:!!S.clue,grid:S.grid,moves:S.moves}:{});
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
