@@ -27,7 +27,7 @@ h1{font-size:clamp(34px,8vh,60px);margin:0;line-height:1.05}p{margin:0;max-width
 <script src="index.js"></script>
 <script>
 // The test diary: how fast it runs, what goes wrong and what was on the screen, sent to our own log box every few seconds. No names, no accounts.
-window.bodaLog = { url: 'https://boda-logs.erisarchangel.workers.dev/', v: '0.9.0', q: [], shots: [], busy: false, t0: performance.now(), n: 0,
+window.bodaLog = { url: 'https://boda-logs.erisarchangel.workers.dev/', v: '0.9.1', q: [], shots: [], busy: false, t0: performance.now(), n: 0,
   id: (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 16).padEnd(10, '0'),
   dev() { const s = screen; return { ua: navigator.userAgent, scr: s.width + 'x' + s.height, win: innerWidth + 'x' + innerHeight, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, gb: navigator.deviceMemory, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, home: !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches), gl: this.gl, net: navigator.connection && navigator.connection.effectiveType }; },
   add(k, d) { if (this.q.length < 390) this.q.push({ t: +((performance.now() - this.t0) / 1000).toFixed(1), k, ...(typeof d === 'string' ? JSON.parse(d) : d) }); this.keep(); },
@@ -43,7 +43,7 @@ addEventListener('unhandledrejection', e => bodaLog.add('jserror', { m: 'promise
 document.getElementById('canvas').addEventListener('webglcontextlost', () => { bodaLog.add('graphics lost'); bodaLog.last(); }); document.getElementById('canvas').addEventListener('webglcontextrestored', () => bodaLog.add('graphics back'));
 addEventListener('resize', () => bodaLog.add('resize', { w: innerWidth, h: innerHeight })); document.addEventListener('visibilitychange', () => { bodaLog.add(document.hidden ? 'away' : 'back'); if (document.hidden) bodaLog.last(); }); addEventListener('pagehide', () => { bodaLog.add('page closed'); bodaLog.last(); });
 setInterval(() => bodaLog.send(), 8000); bodaLog.add('page open', { from: location.search });
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":40067404,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, GODOT_THREADS_ENABLED = false;
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":22887496,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, GODOT_THREADS_ENABLED = false;
 // Sound goes straight to the browser: Godot's own web audio leaks memory on iPhones until Safari reloads the page (godot issue 107390)
 window.bodaSound = { ctx: null, raw: {}, v: {},
   add(n, b64, loop) { this.raw[n] = [b64, loop]; if (this.ctx) this.make(n); },
@@ -63,16 +63,27 @@ const fail = e => { console.error(e && e.stack || e); bodaLog.add('could not sta
 const miss = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
 if (miss.length) fail('this browser is missing ' + miss.join(', '));
 else {
-  // the two big files travel zipped (about 30 MB instead of 72) and are opened here
-  const PACKED = {"index.wasm": 9550068, "index.pck": 19361050}, all = Object.values(PACKED).reduce((a, b) => a + b, 0) || 1, pck = GODOT_CONFIG.mainPack || GODOT_CONFIG.executable + '.pck', wasm = GODOT_CONFIG.executable + '.wasm'; let got = 0;
-  const pull = async u => {
-    if (!window.DecompressionStream) throw Error('this phone needs a newer system (iOS 16.4 or later)');
-    const r = await fetch(u + '.dat?v=' + PACKED[u]); if (!r.ok) throw Error(u + ' answered ' + r.status);
-    const seen = new TransformStream({ transform(c, k) { got += c.length; const p = Math.min(1, got / all); document.querySelector('#bar i').style.width = p * 100 + '%'; $('msg').textContent = 'Loading the town: ' + Math.round(p * 100) + '% of ' + Math.round(all / 1e6) + ' MB'; k.enqueue(c); } });
-    return new Response(r.body.pipeThrough(seen).pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': u.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } }).blob(); };
+  // the two big files travel zipped and in pieces. Every piece is kept on the phone, so a broken or interrupted download goes on where it stopped, and the next visit loads almost nothing
+  const PACKED = {"index.wasm": {"size": 9538443, "parts": ["5f1c7da1154cd435.dat", "b49e5a3d88ac3f73.dat", "9d45378a3f91d688.dat", "076eb99f951c8fd4.dat", "e1ccfe88cffd4afa.dat", "90a5fedce29af48c.dat", "1250eeeb7a06c61f.dat", "75a2a1b7bc5fb8d4.dat", "c1834b01c6fdaaaa.dat", "39dbe2b861cc12d1.dat"]}, "index.pck": {"size": 13078115, "parts": ["a858e309f37b6a6b.dat", "0f1bc4083cef29ac.dat", "21197f623a0e6630.dat", "0b29b9371782d481.dat", "fe0dd0c5d32e8cdb.dat", "eecdc9d7d622f577.dat", "c3f626df2fe7b0ce.dat", "18b7cd612cdd1576.dat", "b44f2199dc484e07.dat", "bc9e6def22f60df9.dat", "8a17f6ccc2e05f95.dat", "46dfc876ea954299.dat", "94acb1d00623b5c0.dat"]}}, all = Object.values(PACKED).reduce((a, b) => a + b.size, 0) || 1, pck = GODOT_CONFIG.mainPack || GODOT_CONFIG.executable + '.pck', wasm = GODOT_CONFIG.executable + '.wasm', nap = ms => new Promise(r => setTimeout(r, ms));
+  let got = 0, net = 0, running = 0, done = false; const wait = [], t2 = performance.now();
+  const show = n => { got += n; const p = Math.min(1, got / all); document.querySelector('#bar i').style.width = p * 100 + '%'; $('msg').textContent = 'Loading the town: ' + (got / 1e6).toFixed(0) + ' of ' + (all / 1e6).toFixed(0) + ' MB'; };
+  const tick = setInterval(() => { if (!done && !document.hidden) bodaLog.add('loading', { mb: +(got / 1e6).toFixed(1), of: +(all / 1e6).toFixed(1), kbs: Math.round(net / (performance.now() - t2)) }); }, 10000);
+  const box = window.caches ? caches.open('boda-parts').catch(() => null) : Promise.resolve(null);
+  const piece = async name => {
+    const c = await box, hit = c && await c.match(name).catch(() => null); if (hit) { const b = await hit.blob(); show(b.size); return b; }
+    while (running >= 3) await new Promise(r => wait.push(r)); running++;
+    try { for (let n = 0; ; n++) { let mine = 0; try {
+      const r = await fetch('parts/' + name); if (!r.ok) throw Error('piece ' + name + ' answered ' + r.status); const rd = r.body.getReader(), bits = [];
+      for (;;) { const x = await Promise.race([rd.read(), nap(25000).then(() => { throw Error('the connection went quiet'); })]); if (x.done) break; bits.push(x.value); mine += x.value.length; net += x.value.length; show(x.value.length); }
+      const b = new Blob(bits); if (c) await c.put(name, new Response(b)).catch(() => {}); return b;
+    } catch (e) { show(-mine); if (n > 40) throw e; if (n === 2) bodaLog.add('slow load', { m: String(e.message || e), piece: name }); $('msg').textContent = 'The connection dropped. Trying again\u2026'; await nap(Math.min(8000, 700 * (n + 1))); while (document.hidden) await nap(500); } } }
+    finally { running--; const w = wait.shift(); if (w) w(); } };
+  const pull = async u => { if (!window.DecompressionStream) throw Error('this phone needs a newer system (iOS 16.4 or later)');
+    const parts = await Promise.all(PACKED[u].parts.map(piece)); return new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': u.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } }).blob(); };
+  const tidy = async () => { const c = await box; if (!c) return; const keep = new Set(Object.values(PACKED).flatMap(x => x.parts)); for (const r of await c.keys()) if (!keep.has(r.url.split('/').pop())) await c.delete(r); };
   Promise.all([pull(pck), pull(wasm)]).then(([p, w]) => {
     const real = window.fetch; window.fetch = (u, o) => { const s = String(u && u.url || u); if (s.endsWith(wasm)) return Promise.resolve(new Response(w, { headers: { 'Content-Type': 'application/wasm' } })); if (s.endsWith(pck)) return Promise.resolve(new Response(p)); return real(u, o); };
-    bodaLog.add('loaded', { mb: +(all / 1e6).toFixed(1) }); $('msg').textContent = 'Ready.'; $('bar').style.display = 'none'; const b = $('go'); b.disabled = false; b.textContent = 'Tap to ride';
+    done = true; clearInterval(tick); tidy().catch(() => {}); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); bodaLog.add('loaded', { mb: +(all / 1e6).toFixed(1), fromNet: +(net / 1e6).toFixed(1), sec: Math.round((performance.now() - t2) / 1000) }); bodaLog.send(); $('msg').textContent = 'Ready.'; $('bar').style.display = 'none'; const b = $('go'); b.disabled = false; b.textContent = 'Tap to ride';
     b.onclick = () => { b.disabled = true; b.textContent = 'Starting\u2026'; $('msg').textContent = 'Building the town. This takes a few seconds.'; bodaSound.open(); const t1 = performance.now(); bodaLog.add('tap to ride'); setTimeout(() => engine.startGame({}).then(() => { $('front').style.display = 'none'; document.body.classList.add('playing'); bodaLog.add('game started', { sec: +((performance.now() - t1) / 1000).toFixed(1) }); window.fetch = real; }, fail), 60); };
   }).catch(fail);
 }
