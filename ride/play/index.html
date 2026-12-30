@@ -22,11 +22,28 @@ h1{font-size:clamp(34px,8vh,60px);margin:0;line-height:1.05}p{margin:0;max-width
 </head>
 <body>
 <canvas id="canvas">Your browser can't show this game.</canvas>
-<div id="front"><h1>Boda Rush</h1><p class="m" id="msg">Loading the town&hellip;</p><div id="bar"><i></i></div><button id="go" disabled>Loading&hellip;</button><p class="m" id="tip">Hold the phone sideways.</p></div>
+<div id="front"><h1>Boda Rush</h1><p class="m" id="msg">Loading the town&hellip;</p><div id="bar"><i></i></div><button id="go" disabled>Loading&hellip;</button><p class="m" id="tip">Hold the phone sideways.</p><p class="m">Test build: it sends us its speed, errors and pictures of the game so we can fix them.</p></div>
 <div id="turn">Turn your phone sideways to ride.</div>
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":40060296,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, GODOT_THREADS_ENABLED = false;
+// The test diary: how fast it runs, what goes wrong and what was on the screen, sent to our own log box every few seconds. No names, no accounts.
+window.bodaLog = { url: 'https://boda-logs.erisarchangel.workers.dev/', v: '0.9.0', q: [], shots: [], busy: false, t0: performance.now(), n: 0,
+  id: (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 16).padEnd(10, '0'),
+  dev() { const s = screen; return { ua: navigator.userAgent, scr: s.width + 'x' + s.height, win: innerWidth + 'x' + innerHeight, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, gb: navigator.deviceMemory, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, home: !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches), gl: this.gl, net: navigator.connection && navigator.connection.effectiveType }; },
+  add(k, d) { if (this.q.length < 390) this.q.push({ t: +((performance.now() - this.t0) / 1000).toFixed(1), k, ...(typeof d === 'string' ? JSON.parse(d) : d) }); this.keep(); },
+  keep() { try { localStorage.setItem('boda_diary', JSON.stringify({ s: this.id, v: this.v, d: this.dev(), e: this.q })); } catch (e) {} },
+  shot(j, n, c) { this.shots.push({ j, n, c: JSON.parse(c) }); this.send(); },
+  async send() { if (this.busy || (!this.q.length && !this.shots.length)) return; this.busy = true; const e = this.q.splice(0), shot = this.shots.shift(); try { const r = await fetch(this.url, { method: 'POST', body: JSON.stringify({ s: this.id, v: this.v, d: this.dev(), e, shot }) }); if (!r.ok && r.status !== 429) throw 0; this.keep(); } catch (x) { this.q = e.concat(this.q).slice(-390); if (shot && this.n++ < 5) this.shots.unshift(shot); } this.busy = false; },
+  last() { if (!this.q.length) return; if (navigator.sendBeacon(this.url, JSON.stringify({ s: this.id, v: this.v, d: this.dev(), e: this.q }))) { this.q = []; this.keep(); } } };
+try { const c = document.createElement('canvas').getContext('webgl2'), x = c && c.getExtension('WEBGL_debug_renderer_info'); bodaLog.gl = c ? String(c.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : c.RENDERER)) + ' | tex ' + c.getParameter(c.MAX_TEXTURE_SIZE) + ' | etc ' + !!c.getExtension('WEBGL_compressed_texture_etc') + ' astc ' + !!c.getExtension('WEBGL_compressed_texture_astc') : 'none'; const l = c && c.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } catch (e) {}
+try { const o = JSON.parse(localStorage.getItem('boda_diary') || 'null'); if (o && o.e && o.e.length) { o.e.push({ t: -1, k: 'left over from a page that ended without warning' }); fetch(bodaLog.url, { method: 'POST', body: JSON.stringify(o) }).catch(() => {}); } localStorage.removeItem('boda_diary'); } catch (e) {}
+{ const old = console.error; let n = 0; console.error = (...a) => { const s = a.map(String).join(' '); if (n < 60 && !/ETC2|texture_storage/.test(s)) { n++; bodaLog.add('error', { m: s.slice(0, 500) }); } old(...a); }; }
+addEventListener('error', e => bodaLog.add('jserror', { m: String(e.message).slice(0, 400), at: (e.filename || '').split('/').pop() + ':' + e.lineno }));
+addEventListener('unhandledrejection', e => bodaLog.add('jserror', { m: 'promise: ' + String(e.reason && e.reason.stack || e.reason).slice(0, 500) }));
+document.getElementById('canvas').addEventListener('webglcontextlost', () => { bodaLog.add('graphics lost'); bodaLog.last(); }); document.getElementById('canvas').addEventListener('webglcontextrestored', () => bodaLog.add('graphics back'));
+addEventListener('resize', () => bodaLog.add('resize', { w: innerWidth, h: innerHeight })); document.addEventListener('visibilitychange', () => { bodaLog.add(document.hidden ? 'away' : 'back'); if (document.hidden) bodaLog.last(); }); addEventListener('pagehide', () => { bodaLog.add('page closed'); bodaLog.last(); });
+setInterval(() => bodaLog.send(), 8000); bodaLog.add('page open', { from: location.search });
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":40067404,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, GODOT_THREADS_ENABLED = false;
 // Sound goes straight to the browser: Godot's own web audio leaks memory on iPhones until Safari reloads the page (godot issue 107390)
 window.bodaSound = { ctx: null, raw: {}, v: {},
   add(n, b64, loop) { this.raw[n] = [b64, loop]; if (this.ctx) this.make(n); },
@@ -42,12 +59,12 @@ addEventListener('pagehide', shut); document.addEventListener('visibilitychange'
 for (const e of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(e, x => { if (x.target.id === 'canvas') x.preventDefault(); }, { passive: false });
 const $ = i => document.getElementById(i), engine = new Engine(GODOT_CONFIG), ios = /iPhone|iPad|iPod/.test(navigator.userAgent), alone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 if (ios && !alone) $('tip').textContent = 'Hold the phone sideways. For full screen: Share, then Add to Home Screen.';
-const fail = e => { console.error(e); $('front').style.display = 'flex'; $('msg').textContent = "It couldn't start: " + (e && e.message || e) + '. Reload the page to try again.'; $('go').style.display = 'none'; $('bar').style.display = 'none'; };
+const fail = e => { console.error(e && e.stack || e); bodaLog.add('could not start', { m: String(e && e.message || e) }); setTimeout(() => bodaLog.send(), 200); $('front').style.display = 'flex'; $('msg').textContent = "It couldn't start: " + (e && e.message || e) + '. Reload the page to try again.'; $('go').style.display = 'none'; $('bar').style.display = 'none'; };
 const miss = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
 if (miss.length) fail('this browser is missing ' + miss.join(', '));
 else {
   // the two big files travel zipped (about 30 MB instead of 72) and are opened here
-  const PACKED = {"index.wasm": 9550068, "index.pck": 19354539}, all = Object.values(PACKED).reduce((a, b) => a + b, 0) || 1, pck = GODOT_CONFIG.mainPack || GODOT_CONFIG.executable + '.pck', wasm = GODOT_CONFIG.executable + '.wasm'; let got = 0;
+  const PACKED = {"index.wasm": 9550068, "index.pck": 19361050}, all = Object.values(PACKED).reduce((a, b) => a + b, 0) || 1, pck = GODOT_CONFIG.mainPack || GODOT_CONFIG.executable + '.pck', wasm = GODOT_CONFIG.executable + '.wasm'; let got = 0;
   const pull = async u => {
     if (!window.DecompressionStream) throw Error('this phone needs a newer system (iOS 16.4 or later)');
     const r = await fetch(u + '.dat?v=' + PACKED[u]); if (!r.ok) throw Error(u + ' answered ' + r.status);
@@ -55,8 +72,8 @@ else {
     return new Response(r.body.pipeThrough(seen).pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': u.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } }).blob(); };
   Promise.all([pull(pck), pull(wasm)]).then(([p, w]) => {
     const real = window.fetch; window.fetch = (u, o) => { const s = String(u && u.url || u); if (s.endsWith(wasm)) return Promise.resolve(new Response(w, { headers: { 'Content-Type': 'application/wasm' } })); if (s.endsWith(pck)) return Promise.resolve(new Response(p)); return real(u, o); };
-    $('msg').textContent = 'Ready.'; $('bar').style.display = 'none'; const b = $('go'); b.disabled = false; b.textContent = 'Tap to ride';
-    b.onclick = () => { b.disabled = true; b.textContent = 'Starting\u2026'; $('msg').textContent = 'Building the town. This takes a few seconds.'; bodaSound.open(); setTimeout(() => engine.startGame({}).then(() => { $('front').style.display = 'none'; document.body.classList.add('playing'); window.fetch = real; }, fail), 60); };
+    bodaLog.add('loaded', { mb: +(all / 1e6).toFixed(1) }); $('msg').textContent = 'Ready.'; $('bar').style.display = 'none'; const b = $('go'); b.disabled = false; b.textContent = 'Tap to ride';
+    b.onclick = () => { b.disabled = true; b.textContent = 'Starting\u2026'; $('msg').textContent = 'Building the town. This takes a few seconds.'; bodaSound.open(); const t1 = performance.now(); bodaLog.add('tap to ride'); setTimeout(() => engine.startGame({}).then(() => { $('front').style.display = 'none'; document.body.classList.add('playing'); bodaLog.add('game started', { sec: +((performance.now() - t1) / 1000).toFixed(1) }); window.fetch = real; }, fail), 60); };
   }).catch(fail);
 }
 </script>
