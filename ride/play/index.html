@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#1a1412">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Boda Rush"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<title>Boda Rush</title>
+<style>
+html,body{margin:0;height:100%;background:#1a1412;color:#f3ece2;font:17px/1.45 system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#canvas{display:block;outline:none;touch-action:none}
+#front{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:16px;background:#1a1412}
+h1{font-size:clamp(34px,8vh,60px);margin:0;line-height:1.05}p{margin:0;max-width:34em}.m{color:#c9b9a6;font-size:15px}
+#go{font:700 21px system-ui,sans-serif;background:#f08a14;color:#1a1008;border:0;border-radius:14px;padding:15px 34px;min-width:240px}
+#go:disabled{background:#4a3a2c;color:#c9b9a6}#go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#bar{width:min(340px,70vw);height:6px;border-radius:3px;background:#3a2e26;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#f08a14}
+#turn{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;background:#1a1412;padding:24px;font-size:21px;z-index:5}
+@media (orientation:portrait) and (max-width:700px){.playing #turn{display:flex}}
+</style>
+
+</head>
+<body>
+<canvas id="canvas">Your browser can't show this game.</canvas>
+<div id="front"><h1>Boda Rush</h1><p class="m" id="msg">Loading the town&hellip;</p><div id="bar"><i></i></div><button id="go" disabled>Loading&hellip;</button><p class="m" id="tip">Hold the phone sideways.</p></div>
+<div id="turn">Turn your phone sideways to ride.</div>
+<script src="index.js"></script>
+<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":40060296,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, GODOT_THREADS_ENABLED = false;
+// Sound goes straight to the browser: Godot's own web audio leaks memory on iPhones until Safari reloads the page (godot issue 107390)
+window.bodaSound = { ctx: null, raw: {}, v: {},
+  add(n, b64, loop) { this.raw[n] = [b64, loop]; if (this.ctx) this.make(n); },
+  buf(b64) { const s = atob(b64), n = s.length >> 1, b = this.ctx.createBuffer(1, n, 22050), d = b.getChannelData(0); for (let i = 0; i < n; i++) { let x = s.charCodeAt(2 * i) | s.charCodeAt(2 * i + 1) << 8; if (x > 32767) x -= 65536; d[i] = x / 32768; } return b; },
+  make(n) { const [b, loop] = this.raw[n], g = this.ctx.createGain(); g.connect(this.ctx.destination); const v = this.v[n] = { g, b: this.buf(b), s: null }; if (loop) { g.gain.value = 0; v.s = this.ctx.createBufferSource(); v.s.buffer = v.b; v.s.loop = true; v.s.connect(g); v.s.start(); } },
+  open() { const C = window.AudioContext || window.webkitAudioContext; if (!C || this.ctx) return; this.ctx = new C(); this.ctx.resume(); for (const n in this.raw) this.make(n); },
+  mix(n, gain, rate) { const v = this.v[n]; if (!v || !v.s) return; const t = this.ctx.currentTime; v.g.gain.setTargetAtTime(gain, t, 0.03); v.s.playbackRate.setTargetAtTime(rate, t, 0.03); },
+  hit(n, gain) { const v = this.v[n]; if (!v) return; const s = this.ctx.createBufferSource(); s.buffer = v.b; v.g.gain.value = gain; s.connect(v.g); s.start(); } };
+const wake = () => { const c = bodaSound.ctx; if (c && c.state !== 'running') c.resume(); };
+addEventListener('touchend', wake, { passive: true }); addEventListener('pointerup', wake);
+const shut = () => { try { const t = localStorage.getItem('boda_ride'); if (t && t.startsWith('open')) localStorage.setItem('boda_ride', 'closed' + t.slice(4)); } catch (e) {} };
+addEventListener('pagehide', shut); document.addEventListener('visibilitychange', () => { if (document.hidden) { shut(); if (bodaSound.ctx) bodaSound.ctx.suspend(); } else wake(); });
+for (const e of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(e, x => { if (x.target.id === 'canvas') x.preventDefault(); }, { passive: false });
+const $ = i => document.getElementById(i), engine = new Engine(GODOT_CONFIG), ios = /iPhone|iPad|iPod/.test(navigator.userAgent), alone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+if (ios && !alone) $('tip').textContent = 'Hold the phone sideways. For full screen: Share, then Add to Home Screen.';
+const fail = e => { console.error(e); $('front').style.display = 'flex'; $('msg').textContent = "It couldn't start: " + (e && e.message || e) + '. Reload the page to try again.'; $('go').style.display = 'none'; $('bar').style.display = 'none'; };
+const miss = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+if (miss.length) fail('this browser is missing ' + miss.join(', '));
+else {
+  // the two big files travel zipped (about 30 MB instead of 72) and are opened here
+  const PACKED = {"index.wasm": 9550068, "index.pck": 19354539}, all = Object.values(PACKED).reduce((a, b) => a + b, 0) || 1, pck = GODOT_CONFIG.mainPack || GODOT_CONFIG.executable + '.pck', wasm = GODOT_CONFIG.executable + '.wasm'; let got = 0;
+  const pull = async u => {
+    if (!window.DecompressionStream) throw Error('this phone needs a newer system (iOS 16.4 or later)');
+    const r = await fetch(u + '.dat?v=' + PACKED[u]); if (!r.ok) throw Error(u + ' answered ' + r.status);
+    const seen = new TransformStream({ transform(c, k) { got += c.length; const p = Math.min(1, got / all); document.querySelector('#bar i').style.width = p * 100 + '%'; $('msg').textContent = 'Loading the town: ' + Math.round(p * 100) + '% of ' + Math.round(all / 1e6) + ' MB'; k.enqueue(c); } });
+    return new Response(r.body.pipeThrough(seen).pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': u.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } }).blob(); };
+  Promise.all([pull(pck), pull(wasm)]).then(([p, w]) => {
+    const real = window.fetch; window.fetch = (u, o) => { const s = String(u && u.url || u); if (s.endsWith(wasm)) return Promise.resolve(new Response(w, { headers: { 'Content-Type': 'application/wasm' } })); if (s.endsWith(pck)) return Promise.resolve(new Response(p)); return real(u, o); };
+    $('msg').textContent = 'Ready.'; $('bar').style.display = 'none'; const b = $('go'); b.disabled = false; b.textContent = 'Tap to ride';
+    b.onclick = () => { b.disabled = true; b.textContent = 'Starting\u2026'; $('msg').textContent = 'Building the town. This takes a few seconds.'; bodaSound.open(); setTimeout(() => engine.startGame({}).then(() => { $('front').style.display = 'none'; document.body.classList.add('playing'); window.fetch = real; }, fail), 60); };
+  }).catch(fail);
+}
+</script>
+</body>
+</html>
+
