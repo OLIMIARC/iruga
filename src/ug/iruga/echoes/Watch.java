@@ -95,7 +95,7 @@ public class Watch extends Service implements LocationListener {
     void listen() {
         lm = (LocationManager) getSystemService(LOCATION_SERVICE);
         List<String> all = lm.getAllProviders();
-        for (String p : new String[] { "gps", "network" }) {
+        for (String p : all.contains("fused") ? new String[] { "fused", "gps" } : new String[] { "gps", "network" }) {
             try { if (all.contains(p)) { lm.requestLocationUpdates(p, fast ? 3000 : 20000, fast ? 0 : 15, this, Looper.getMainLooper()); running = true; } }
             catch (SecurityException e) { stopSelf(); return; } catch (IllegalArgumentException e) { }
         }
@@ -103,12 +103,26 @@ public class Watch extends Service implements LocationListener {
 
     @Override public void onLocationChanged(Location l) {
         if (l == null || l.getAccuracy() > 150) return;
-        if (last != null && last.getAccuracy() * 3 < l.getAccuracy() && l.getElapsedRealtimeNanos() - last.getElapsedRealtimeNanos() < 40000000000L) return;
-        last = l;
+        last = l = steady(last, l);
         String c = (int) Math.floor(l.getLatitude() * 20) + "_" + (int) Math.floor(l.getLongitude() * 20);
         long t = SystemClock.elapsedRealtime();
         if (!busy && (!c.equals(cell) || t - got > 600000)) fetch(c);
         check();
+    }
+
+    /** Blends each reading with the ones before it, by how sure the phone is of each, so the distance stops jumping. */
+    static Location steady(Location was, Location now) {
+        double a = Math.max(3, now.getAccuracy());
+        if (was == null) return now;
+        double dt = Math.max(0, (now.getElapsedRealtimeNanos() - was.getElapsedRealtimeNanos()) / 1e9);
+        double v = now.hasSpeed() ? Math.max(0.5, now.getSpeed() * 1.5) : 1.4, s = Math.sqrt(was.getAccuracy() * was.getAccuracy() + dt * dt * v * v);
+        if (dt > 60 || was.distanceTo(now) > 3 * (a + s) + v * dt) return a > 3 * s && dt < 60 ? was : now;
+        double k = s * s / (s * s + a * a);
+        Location o = new Location(now);
+        o.setLatitude(was.getLatitude() + k * (now.getLatitude() - was.getLatitude()));
+        o.setLongitude(was.getLongitude() + k * (now.getLongitude() - was.getLongitude()));
+        o.setAccuracy((float) Math.max(3, Math.sqrt(1 - k) * s));
+        return o;
     }
 
     void fetch(final String c) {
@@ -138,7 +152,8 @@ public class Watch extends Service implements LocationListener {
     /** True at the point itself, allowing for how sure the phone is of its position. */
     static boolean here(float metres, float accuracy) { return metres <= Math.max(20, Math.min(35, accuracy)); }
 
-    static String near(int count, float metres) {
+    static String near(int count, float metres, float accuracy) {
+        if (count == 1 && metres < accuracy) return "There is something locked within " + Math.max(5, Math.round(accuracy / 5) * 5) + " m of you";
         int m = Math.max(5, Math.round(metres / 5) * 5);
         return count == 1 ? "There is something locked " + m + " m from you" : "There are " + count + " things locked near you, the closest " + m + " m away";
     }
@@ -174,7 +189,7 @@ public class Watch extends Service implements LocationListener {
             prefs().edit().putStringSet("told", told).apply();
             shown = id;
         }
-        Notification.Builder b = note("close").setContentTitle(near(count, best)).setContentText("Your phone will vibrate when you reach it.").setAutoCancel(true).setOnlyAlertOnce(true).setPriority(Notification.PRIORITY_HIGH);
+        Notification.Builder b = note("close").setContentTitle(near(count, best, last.getAccuracy())).setContentText("Your phone will vibrate when you reach it.").setAutoCancel(true).setOnlyAlertOnce(true).setPriority(Notification.PRIORITY_HIGH);
         if (Build.VERSION.SDK_INT < 26) b.setDefaults(Notification.DEFAULT_SOUND);
         nm.notify(2, b.build());
     }

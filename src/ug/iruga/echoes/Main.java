@@ -53,12 +53,12 @@ public class Main extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
-        s.setUserAgentString(s.getUserAgentString() + " EchoesApp/1");
+        s.setUserAgentString(s.getUserAgentString() + " EchoesApp/3");
         web.addJavascriptInterface(new Bridge(), "EchoesApp");
         web.setWebViewClient(new WebViewClient() {
             /* Added in Android 7, after the API this compiles against; still overrides at run time. */
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                if (!r.isForMainFrame() || ours(r.getUrl())) return false;
+                if (!r.isForMainFrame() || (ours(r.getUrl()) && !"/android".equals(r.getUrl().getPath()))) return false;
                 outside(r.getUrl());
                 return true;
             }
