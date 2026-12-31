@@ -28,7 +28,7 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Follows the phone's position and buzzes once for each drop it passes. Distances are worked out on the phone. */
+/** Says how far the nearest drop is as the phone gets close, and vibrates once on reaching it. Distances are worked out on the phone. */
 public class Watch extends Service implements LocationListener {
     static final long[] BUZZ = { 0, 250, 120, 250, 120, 400 };
     LocationManager lm;
@@ -36,7 +36,8 @@ public class Watch extends Service implements LocationListener {
     volatile JSONArray drops = new JSONArray();
     String cell = "";
     long got = 0;
-    boolean busy = false, running = false;
+    boolean busy = false, running = false, fast = false;
+    String shown = "";
     Location last;
 
     static void go(Context c) throws RuntimeException {
@@ -76,9 +77,10 @@ public class Watch extends Service implements LocationListener {
     @Override public int onStartCommand(Intent in, int flags, int id) {
         if (in != null && "stop".equals(in.getAction())) { prefs().edit().putBoolean("on", false).apply(); stopSelf(); return START_NOT_STICKY; }
         channel("watch", "Watching for drops", 2, false);
-        channel("near", "Something is near you", 4, true);
+        channel("close", "Something is near you", 4, false);
+        channel("here", "You reached something", 4, true);
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, Watch.class).setAction("stop"), PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000);
-        Notification n = note("watch").setContentTitle("Echoes is watching for drops").setContentText("Your phone will buzz when you pass one.").setOngoing(true).setPriority(Notification.PRIORITY_LOW).addAction(new Notification.Action.Builder(R.drawable.n, "Turn off", stop).build()).build();
+        Notification n = note("watch").setContentTitle("Echoes is watching for drops").setContentText("It tells you when one is near and vibrates when you reach it.").setOngoing(true).setPriority(Notification.PRIORITY_LOW).addAction(new Notification.Action.Builder(R.drawable.n, "Turn off", stop).build()).build();
         try {
             if (Build.VERSION.SDK_INT >= 29) Service.class.getMethod("startForeground", int.class, Notification.class, int.class).invoke(this, 1, n, 8);
             else startForeground(1, n);
@@ -87,11 +89,14 @@ public class Watch extends Service implements LocationListener {
         return START_STICKY;
     }
 
+    /** Checks often when a drop is close, so the buzz comes at the spot, and rarely otherwise to save battery. */
+    void pace(boolean near) { if (near != fast) { fast = near; listen(); } }
+
     void listen() {
         lm = (LocationManager) getSystemService(LOCATION_SERVICE);
         List<String> all = lm.getAllProviders();
         for (String p : new String[] { "gps", "network" }) {
-            try { if (all.contains(p)) { lm.requestLocationUpdates(p, 20000, 15, this, Looper.getMainLooper()); running = true; } }
+            try { if (all.contains(p)) { lm.requestLocationUpdates(p, fast ? 3000 : 20000, fast ? 0 : 15, this, Looper.getMainLooper()); running = true; } }
             catch (SecurityException e) { stopSelf(); return; } catch (IllegalArgumentException e) { }
         }
     }
@@ -130,26 +135,48 @@ public class Watch extends Service implements LocationListener {
         } }.start();
     }
 
+    /** True at the point itself, allowing for how sure the phone is of its position. */
+    static boolean here(float metres, float accuracy) { return metres <= Math.max(20, Math.min(35, accuracy)); }
+
+    static String near(int count, float metres) {
+        int m = Math.max(5, Math.round(metres / 5) * 5);
+        return count == 1 ? "There is something locked " + m + " m from you" : "There are " + count + " things locked near you, the closest " + m + " m away";
+    }
+
     void check() {
         if (last == null) return;
         Set<String> told = new HashSet<String>(prefs().getStringSet("told", new HashSet<String>()));
-        int found = 0; float best = 1e9f; float[] m = new float[1];
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        String id = "", reached = ""; float best = 1e9f; int count = 0; float[] m = new float[1];
         for (int i = 0; i < drops.length(); i++) {
             JSONObject d = drops.optJSONObject(i);
-            if (d == null || d.optInt("mine") == 1) continue;
-            String id = d.optString("id");
-            if (told.contains(id)) continue;
+            if (d == null || d.optInt("mine") == 1 || told.contains("here " + d.optString("id"))) continue;
             Location.distanceBetween(last.getLatitude(), last.getLongitude(), d.optDouble("lat"), d.optDouble("lon"), m);
-            if (m[0] <= 75 + Math.min(75, last.getAccuracy())) { told.add(id); found++; best = Math.min(best, m[0]); }
+            if (m[0] <= 150) count++;
+            if (m[0] < best) { best = m[0]; id = d.optString("id"); }
+            if (here(m[0], last.getAccuracy())) { reached = d.optString("id"); told.add("here " + reached); }
         }
-        if (found == 0) return;
-        prefs().edit().putStringSet("told", told).apply();
-        int far = Math.max(5, Math.round(best / 5) * 5);
-        String title = found == 1 ? "Something is locked near you" : found + " things are locked near you";
-        Notification.Builder b = note("near").setContentTitle(title).setContentText("About " + far + " m away. Open Echoes to find it.").setAutoCancel(true).setPriority(Notification.PRIORITY_HIGH);
+        pace(best < 400);
+        if (reached.length() > 0) {
+            prefs().edit().putStringSet("told", told).apply();
+            shown = "";
+            nm.cancel(2);
+            Notification.Builder b = note("here").setContentTitle("You're at it").setContentText("Something is locked right here. Open Echoes to see it.").setAutoCancel(true).setPriority(Notification.PRIORITY_HIGH);
+            if (Build.VERSION.SDK_INT < 26) b.setDefaults(Notification.DEFAULT_SOUND);
+            nm.notify(3, b.build());
+            try { ((Vibrator) getSystemService(VIBRATOR_SERVICE)).vibrate(BUZZ, -1); } catch (RuntimeException e) { }
+            return;
+        }
+        if (best > 150) { if (shown.length() > 0) { nm.cancel(2); shown = ""; } return; }
+        if (!id.equals(shown)) {
+            if (told.contains("near " + id)) return;
+            told.add("near " + id);
+            prefs().edit().putStringSet("told", told).apply();
+            shown = id;
+        }
+        Notification.Builder b = note("close").setContentTitle(near(count, best)).setContentText("Your phone will vibrate when you reach it.").setAutoCancel(true).setOnlyAlertOnce(true).setPriority(Notification.PRIORITY_HIGH);
         if (Build.VERSION.SDK_INT < 26) b.setDefaults(Notification.DEFAULT_SOUND);
-        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(2, b.build());
-        try { ((Vibrator) getSystemService(VIBRATOR_SERVICE)).vibrate(BUZZ, -1); } catch (RuntimeException e) { }
+        nm.notify(2, b.build());
     }
 
     @Override public void onStatusChanged(String p, int s, Bundle b) { }
