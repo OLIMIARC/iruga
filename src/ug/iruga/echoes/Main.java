@@ -2,10 +2,12 @@ package ug.iruga.echoes;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -26,7 +28,10 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,6 +44,7 @@ public class Main extends Activity {
     String geoOrigin;
     GeolocationPermissions.Callback geoAsk;
     ValueCallback<Uri[]> pick;
+    boolean wantUpdate = false, updating = false;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -53,7 +59,7 @@ public class Main extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
-        s.setUserAgentString(s.getUserAgentString() + " EchoesApp/3");
+        s.setUserAgentString(s.getUserAgentString() + " EchoesApp/4");
         web.addJavascriptInterface(new Bridge(), "EchoesApp");
         web.setWebViewClient(new WebViewClient() {
             /* Added in Android 7, after the API this compiles against; still overrides at run time. */
@@ -150,12 +156,58 @@ public class Main extends Activity {
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.getData() != null) { web.loadUrl("about:blank"); web.loadUrl(link(i)); } }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); resumeWatch(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); resumeWatch(); if (wantUpdate && mayInstall()) { wantUpdate = false; update(); } }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { moveTaskToBack(true); }
 
+    void toast(final String t) { runOnUiThread(new Runnable() { public void run() { Toast.makeText(Main.this, t, Toast.LENGTH_LONG).show(); } }); }
+
+    boolean mayInstall() {
+        if (Build.VERSION.SDK_INT < 26) return true;
+        try { return (Boolean) PackageManager.class.getMethod("canRequestPackageInstalls").invoke(getPackageManager()); } catch (Exception e) { return true; }
+    }
+
+    /** Downloads the new version and hands it to Android, which only accepts it if it carries the same signature. */
+    void update() {
+        if (updating) return;
+        if (!mayInstall()) {
+            wantUpdate = true;
+            toast("Turn this on once, then come back. Echoes will finish the update.");
+            try { startActivity(new Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES", Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException e) { wantUpdate = false; }
+            return;
+        }
+        updating = true;
+        toast("Updating Echoes");
+        new Thread() { public void run() {
+            PackageInstaller.Session s = null;
+            HttpURLConnection h = null;
+            try {
+                PackageInstaller pi = getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                p.setAppPackageName(getPackageName());
+                if (Build.VERSION.SDK_INT >= 31) p.getClass().getMethod("setRequireUserAction", int.class).invoke(p, 2);
+                h = (HttpURLConnection) new URL(HOME + "android").openConnection();
+                h.setConnectTimeout(20000); h.setReadTimeout(20000);
+                if (h.getResponseCode() != 200) throw new Exception("download");
+                int id = pi.createSession(p);
+                s = pi.openSession(id);
+                OutputStream o = s.openWrite("echoes", 0, -1);
+                InputStream i = h.getInputStream(); byte[] b = new byte[16384]; int k;
+                while ((k = i.read(b)) > 0) o.write(b, 0, k);
+                s.fsync(o); o.close();
+                s.commit(PendingIntent.getBroadcast(Main.this, id, new Intent(Main.this, Updated.class).setAction("status"), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? 0x02000000 : 0)).getIntentSender());
+                s.close();
+            } catch (Exception e) {
+                if (s != null) s.abandon();
+                toast("The update didn't download. Check your connection and try again.");
+            } finally { if (h != null) h.disconnect(); updating = false; }
+        } }.start();
+    }
+
     class Bridge {
+        @JavascriptInterface public int version() { return 4; }
+        @JavascriptInterface public void update() { runOnUiThread(new Runnable() { public void run() { Main.this.update(); } }); }
         @JavascriptInterface public boolean watching() { return prefs().getBoolean("on", false); }
         @JavascriptInterface public void watch(final String key, final String dev) {
             if (key == null || key.length() > 200 || dev == null || !dev.matches("[a-f0-9]{32}")) return;
