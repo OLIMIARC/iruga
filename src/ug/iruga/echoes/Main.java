@@ -59,7 +59,7 @@ public class Main extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
-        s.setUserAgentString(s.getUserAgentString() + " EchoesApp/4");
+        s.setUserAgentString(s.getUserAgentString() + " EchoesApp/5");
         web.addJavascriptInterface(new Bridge(), "EchoesApp");
         web.setWebViewClient(new WebViewClient() {
             /* Added in Android 7, after the API this compiles against; still overrides at run time. */
@@ -206,7 +206,7 @@ public class Main extends Activity {
     }
 
     class Bridge {
-        @JavascriptInterface public int version() { return 4; }
+        @JavascriptInterface public int version() { return 5; }
         @JavascriptInterface public void update() { runOnUiThread(new Runnable() { public void run() { Main.this.update(); } }); }
         @JavascriptInterface public boolean watching() { return prefs().getBoolean("on", false); }
         @JavascriptInterface public void watch(final String key, final String dev) {
